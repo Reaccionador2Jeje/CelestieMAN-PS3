@@ -1,0 +1,28 @@
+[Unit]
+Description=CelestieMan MOD Ubuntu Remote Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=celestie-agent
+Group=celestie-agent
+WorkingDirectory=/opt/celestieman-agent
+EnvironmentFile=/etc/celestieman-agent.env
+ExecStart=/usr/bin/python3 /opt/celestieman-agent/agent.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+MemoryDenyWriteExecute=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
