@@ -3,15 +3,16 @@
 
 #include "celestie/config.hpp"
 #include "celestie/linux_runtime.hpp"
+#include "celestie/game_library.hpp"
 #include <string>
 #include <vector>
 
 namespace celestie {
 
-enum class DesktopApp { Launcher, Terminal, Files, System, Settings };
+enum class DesktopApp { Desktop, GameCenter, Applications, Launcher, Terminal, Files, System, Settings };
 enum class DesktopAction {
-    Up, Down, Left, Right, Confirm, Back, Home, Close,
-    OpenTerminal, OpenFiles, OpenSystem, OpenSettings,
+    Up, Down, Left, Right, Confirm, Back, Home, Close, ToggleFavorite,
+    OpenGames, OpenApplications, OpenTerminal, OpenFiles, OpenSystem, OpenSettings,
     Refresh, None
 };
 
@@ -35,9 +36,13 @@ public:
     bool initialize(std::string* error = 0);
     void handle(DesktopAction action);
     void refresh_files();
+    void refresh_games();
     bool run_terminal_command(const std::string& command, RuntimeResult& result);
     const std::vector<DesktopWindow>& windows() const;
     const std::vector<DesktopEntry>& files() const;
+    const std::vector<LibraryEntry>& games() const;
+    const std::vector<bool>& favorites() const;
+    std::size_t game_selection() const;
     const std::string& current_directory() const;
     const std::string& terminal_output() const;
     const std::string& status() const;
@@ -49,6 +54,9 @@ public:
 private:
     const AppConfig& config_;
     LinuxRuntime runtime_;
+    GameLibrary game_library_;
+    std::vector<bool> favorites_;
+    std::size_t game_selected_;
     std::vector<DesktopWindow> windows_;
     std::vector<DesktopEntry> files_;
     std::string file_directory_;
@@ -64,6 +72,7 @@ private:
     void close_active();
     void navigate_directory(const std::string& path);
     void activate_selection();
+    void activate_game();
     std::string virtual_to_host(const std::string& path) const;
 };
 
