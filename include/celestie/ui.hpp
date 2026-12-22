@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 namespace celestie {
-enum class UiPage { Home, Library, Packages, Storage, Settings, About };
+enum class UiPage { Home, Library, Packages, RemoteUbuntu, Storage, Settings, About };
 enum class UiAction { Up, Down, Left, Right, Confirm, Back, Refresh, Quit, None };
 struct UiItem { std::string label, detail; UiPage page; };
 class UiModel {
