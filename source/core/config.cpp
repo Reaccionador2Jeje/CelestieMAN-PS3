@@ -32,13 +32,15 @@ AppConfig AppConfig::defaults() {
     AppConfig c;
     const char* override_home = std::getenv("CELESTIE_HOME");
 #ifdef __PPU__
-    c.home = "/dev_hdd0/CelestieMan";\n    c.inbox = "/dev_hdd0/packages";
+    c.home = "/dev_hdd0/CelestieMan";
+    c.inbox = "/dev_hdd0/packages";
 #else
     c.home = (override_home && *override_home) ? override_home : "./celestie-data";
 #endif
     c.library=path_join(c.home,"Library"); c.packages=path_join(c.home,"Packages");
     c.repositories=path_join(c.home,"Repositories"); c.themes=path_join(c.home,"Themes");
-    c.logs=path_join(c.home,"Logs"); c.cache=path_join(c.home,"Cache");\n    if (c.inbox.empty()) c.inbox=path_join(c.home,"Inbox");
+    c.logs=path_join(c.home,"Logs"); c.cache=path_join(c.home,"Cache");
+    if (c.inbox.empty()) c.inbox=path_join(c.home,"Inbox");
     return c;
 }
 bool AppConfig::ensure_directories(std::string* error) const {
