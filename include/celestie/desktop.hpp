@@ -1,0 +1,109 @@
+#ifndef CELESTIE_DESKTOP_HPP
+#define CELESTIE_DESKTOP_HPP
+
+#include "celestie/config.hpp"
+#include "celestie/linux_runtime.hpp"
+#include <string>
+#include <vector>
+
+namespace celestie {
+
+enum class DesktopApp { Launcher, Terminal, Files, System, Settings };
+enum class DesktopAction {
+    Up, Down, Left, Right, Confirm, Back, Home, Close,
+    OpenTerminal, OpenFiles, OpenSystem, OpenSettings,
+    Refresh, None
+};
+
+struct DesktopEntry {
+    std::string name;
+    std::string path;
+    bool directory;
+    unsigned long long size;
+};
+
+struct DesktopWindow {
+    DesktopApp app;
+    std::string title;
+    bool visible;
+    bool focused;
+};
+
+class DesktopModel {
+public:
+    explicit DesktopModel(const AppConfig& config);
+    bool initialize(std::string* error = 0);
+    void handle(DesktopAction action);
+    void refresh_files();
+    bool run_terminal_command(const std::string& command, RuntimeResult& result);
+    const std::vector<DesktopWindow>& windows() const;
+    const std::vector<DesktopEntry>& files() const;
+    const std::string& current_directory() const;
+    const std::string& terminal_output() const;
+    const std::string& status() const;
+    std::size_t selection() const;
+    DesktopApp active_app() const;
+    bool running() const;
+    void stop();
+
+private:
+    const AppConfig& config_;
+    LinuxRuntime runtime_;
+    std::vector<DesktopWindow> windows_;
+    std::vector<DesktopEntry> files_;
+    std::string file_directory_;
+    std::string terminal_output_;
+    std::string status_;
+    std::size_t selected_;
+    DesktopApp active_;
+    bool initialized_;
+    bool running_;
+
+    void open(DesktopApp app);
+    void focus(DesktopApp app);
+    void close_active();
+    void navigate_directory(const std::string& path);
+    void activate_selection();
+    std::string virtual_to_host(const std::string& path) const;
+};
+
+class DesktopCanvas {
+public:
+    virtual ~DesktopCanvas() {}
+    virtual void clear(unsigned int color) = 0;
+    virtual void rectangle(int x, int y, int width, int height,
+                           unsigned int color) = 0;
+    virtual void text(int x, int y, unsigned int color,
+                      const std::string& value) = 0;
+    virtual void present() = 0;
+};
+
+class DesktopView {
+public:
+    explicit DesktopView(DesktopCanvas& canvas);
+    void draw(const DesktopModel& model);
+private:
+    DesktopCanvas& canvas_;
+};
+
+class ConsoleDesktopCanvas : public DesktopCanvas {
+public:
+    void clear(unsigned int color);
+    void rectangle(int x, int y, int width, int height, unsigned int color);
+    void text(int x, int y, unsigned int color, const std::string& value);
+    void present();
+};
+
+class DesktopApplication {
+public:
+    explicit DesktopApplication(const AppConfig& config);
+    int run();
+private:
+    DesktopModel model_;
+    ConsoleDesktopCanvas canvas_;
+    DesktopView view_;
+    void draw();
+};
+
+} // namespace celestie
+#endif
