@@ -3,12 +3,13 @@ CPPFLAGS += -Iinclude
 CXXFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS += -std=c++11
 BUILD_DIR := build
-HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/shell/command_shell.cpp source/main.cpp
+RUNTIME_SOURCE := source/runtime/linux_runtime.cpp
+HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/shell/command_shell.cpp $(RUNTIME_SOURCE) source/main.cpp
 HOST_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/host/%.o,$(HOST_SOURCES))
-UI_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/remote/remote_client.cpp source/ui/ui.cpp source/ui/main_ui.cpp
+UI_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/remote/remote_client.cpp $(RUNTIME_SOURCE) source/ui/ui.cpp source/ui/main_ui.cpp
 UI_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/ui/%.o,$(UI_SOURCES))
 
-.PHONY: all host ui remote-test ps3 clean
+.PHONY: all host ui remote-test runtime-test ps3 clean
 all: host
 host: $(BUILD_DIR)/celestieman
 
@@ -16,6 +17,13 @@ ui: $(BUILD_DIR)/celestieman-ui
 
 remote-test: $(BUILD_DIR)/remote-client-test
 	./$(BUILD_DIR)/remote-client-test
+
+runtime-test: $(BUILD_DIR)/linux-runtime-test
+	./$(BUILD_DIR)/linux-runtime-test
+
+$(BUILD_DIR)/linux-runtime-test: $(RUNTIME_SOURCE) tests/linux_runtime_test.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ -o $@
 
 $(BUILD_DIR)/remote-client-test: source/remote/remote_client.cpp tests/remote_client_test.cpp
 	@mkdir -p $(dir $@)
@@ -35,11 +43,12 @@ $(BUILD_DIR)/ui/%.o: source/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
-# Console integration is intentionally gated on a configured PSL1GHT toolchain.
+# Console integration is gated on a configured PSL1GHT toolchain.
+# This check does not claim that the current host runtime is PS3-ready.
 ps3:
 	@test -n "$(PS3DEV)" || (echo "PS3DEV is not set"; exit 1)
 	@test -n "$(PSL1GHT)" || (echo "PSL1GHT is not set"; exit 1)
-	@echo "PS3DEV/PSL1GHT detected; the console frontend is the next milestone."
+	@echo "PS3DEV/PSL1GHT detected; PS3 filesystem and RSX adapters are still required."
 
 clean:
 	rm -rf $(BUILD_DIR)
