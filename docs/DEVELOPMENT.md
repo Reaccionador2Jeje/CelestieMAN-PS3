@@ -42,3 +42,18 @@ The online repository client must use an explicit repository allowlist, HTTPS, d
 4. Add a documented native applet ABI and package format before attempting any third-party program support.
 5. Investigate a Linux-compatible executable loader only after the syscall and ABI boundary is designed; do not label the current built-in shell as general Linux binary compatibility.
 6. Add PS3 toolchain CI and hardware testing as separate gates from host tests.
+
+
+## Gamer-first desktop milestone
+
+The desktop opens as the default application. Its main navigation presents Game Center,
+Applications, Files, System and Settings. Game Center reads the existing local game library,
+shows title IDs when available, and supports in-session favorites. A selected game is not
+launched yet: safe launching requires a separate PS3-specific adapter and compatibility checks.
+
+The terminal is now an advanced tool, not the primary interface. The host preview accepts
+`g` for Game Center, `a` for Applications, `f` for Files, `t` for the diagnostic terminal,
+`w/s` for navigation, Enter to select, `b` to go back, and `h` to return to the desktop.
+
+The current canvas is still a renderer abstraction with a console preview. It is not yet an
+RSX implementation, and the DualShock controls are not wired to the model on PS3 hardware.
