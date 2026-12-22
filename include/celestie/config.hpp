@@ -3,7 +3,7 @@
 #include <string>
 namespace celestie {
 struct AppConfig {
-    std::string home, library, packages, repositories, themes, logs, cache;
+    std::string home, library, packages, repositories, themes, logs, cache, inbox;
     static AppConfig defaults();
     bool ensure_directories(std::string* error = 0) const;
 };
