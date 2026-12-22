@@ -52,3 +52,15 @@ The PS3 toolchain integration is separate. Set up PSL1GHT/PS3DEV first; the curr
 ## Development
 
 See docs/DEVELOPMENT.md and docs/REMOTE_UBUNTU.md.
+
+
+## Gamer-first desktop
+
+CelestieMan starts in its classic PC-style desktop environment. The primary navigation is
+Game Center, Applications, Files, System and Settings. The management shell is an advanced
+diagnostic tool and is not the normal player workflow.
+
+Game Center reads local library folders and their `celestie.ini` metadata. It supports
+selection and session favorites in the current model. Selecting an entry currently displays
+its metadata/status; actual game launching still requires a verified PS3 title-launch adapter.
+The host desktop renderer is a development preview, not the PS3 RSX frontend.
