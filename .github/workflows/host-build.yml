@@ -17,6 +17,8 @@ jobs:
         run: make ui
       - name: Smoke test interface navigation
         run: printf '%b' 's\n\nq\n' | CELESTIE_HOME="$RUNNER_TEMP/celestie-ui-test" ./build/celestieman-ui
+      - name: Test portable Ubuntu remote client
+        run: make remote-test
       - name: Test Ubuntu remote agent
         run: python3 -m unittest discover -s remote -p 'test_*.py'
       - name: Check command help
