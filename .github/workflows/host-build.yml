@@ -17,9 +17,6 @@ jobs:
         run: make ui
       - name: Smoke test interface navigation
         run: printf '%b' 's\n\nq\n' | CELESTIE_HOME="$RUNNER_TEMP/celestie-ui-test" ./build/celestieman-ui
-\
-q\
-' | CELESTIE_HOME=\"$RUNNER_TEMP/celestie-ui-test\" ./build/celestieman-ui
       - name: Check command help
         run: ./build/celestieman --help
       - name: Initialize and scan isolated data directory
