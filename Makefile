@@ -5,14 +5,21 @@ CXXFLAGS += -std=c++11
 BUILD_DIR := build
 HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/shell/command_shell.cpp source/main.cpp
 HOST_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/host/%.o,$(HOST_SOURCES))
-UI_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/ui/ui.cpp source/ui/main_ui.cpp
+UI_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/remote/remote_client.cpp source/ui/ui.cpp source/ui/main_ui.cpp
 UI_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/ui/%.o,$(UI_SOURCES))
 
-.PHONY: all host ui ps3 clean
+.PHONY: all host ui remote-test ps3 clean
 all: host
 host: $(BUILD_DIR)/celestieman
 
 ui: $(BUILD_DIR)/celestieman-ui
+
+remote-test: $(BUILD_DIR)/remote-client-test
+	./$(BUILD_DIR)/remote-client-test
+
+$(BUILD_DIR)/remote-client-test: source/remote/remote_client.cpp tests/remote_client_test.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ -o $@
 
 $(BUILD_DIR)/celestieman-ui: $(UI_OBJECTS)
 	$(CXX) $(CXXFLAGS) $^ -o $@
