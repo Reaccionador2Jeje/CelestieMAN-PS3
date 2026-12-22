@@ -25,7 +25,7 @@ desktop-test: $(BUILD_DIR)/desktop-test
 $(BUILD_DIR)/linux-runtime-test: $(RUNTIME_SOURCE) tests/linux_runtime_test.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ -o $@
-$(BUILD_DIR)/desktop-test: $(RUNTIME_SOURCE) $(DESKTOP_SOURCE) source/core/config.cpp tests/desktop_test.cpp
+$(BUILD_DIR)/desktop-test: $(RUNTIME_SOURCE) $(DESKTOP_SOURCE) source/library/game_library.cpp source/core/config.cpp tests/desktop_test.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ -o $@
 $(BUILD_DIR)/remote-client-test: source/remote/remote_client.cpp tests/remote_client_test.cpp
