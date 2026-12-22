@@ -1,0 +1,22 @@
+name: Host build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build portable core
+        run: make host
+      - name: Check command help
+        run: ./build/celestieman --help
+      - name: Initialize and scan isolated data directory
+        run: |
+          CELESTIE_HOME="$RUNNER_TEMP/celestie-test" ./build/celestieman --scan
+          test -d "$RUNNER_TEMP/celestie-test/Library"
+          test -d "$RUNNER_TEMP/celestie-test/Packages"
