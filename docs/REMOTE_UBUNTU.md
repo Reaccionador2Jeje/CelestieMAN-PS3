@@ -59,3 +59,30 @@ The PS3 and server must have network connectivity. Do not put the bearer token i
 - Remote interactive shell, arbitrary process control and package installation: intentionally not part of this read-only first release.
 
 PSL1GHT documentation describes Berkeley sockets and PS3-side HTTP/SSL libraries, but the exact transport must be implemented against the installed SDK headers and tested on hardware before being advertised as working.
+
+
+## PS3 client protocol core
+
+The portable C++ client is in \`include/celestie/remote_client.hpp\` and
+\`source/remote/remote_client.cpp\`. It defines a transport interface so the
+protocol logic is independent from the eventual PS3 networking backend.
+
+The client:
+- Accepts HTTPS origins only (no embedded credentials, fragments, whitespace or extra paths).
+- Requires a bearer token of at least 32 characters.
+- Checks \`/v1/health\` and then \`/v1/status\`.
+- Distinguishes invalid configuration, transport failure, rejected credentials
+  and server errors.
+- Does not print or include the bearer token in status messages.
+
+A fake transport test suite runs with \`make remote-test\`. These tests validate
+the protocol state machine, not real network connectivity or TLS.
+
+### Still required for PS3
+
+A production transport adapter must be implemented using the exact networking
+and TLS APIs available in the configured PSL1GHT/PS3 toolchain. It must validate
+the server certificate and hostname, reject redirects to non-HTTPS URLs, apply
+connection/read timeouts, cap response sizes, and avoid logging credentials.
+The host fake transport is not a substitute for that adapter. The UI does not
+yet establish a live connection.
