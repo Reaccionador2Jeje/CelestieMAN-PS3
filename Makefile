@@ -1,0 +1,27 @@
+CXX ?= c++
+CPPFLAGS += -Iinclude
+CXXFLAGS ?= -O2 -Wall -Wextra -pedantic
+CXXFLAGS += -std=c++11
+BUILD_DIR := build
+HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/main.cpp
+HOST_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/host/%.o,$(HOST_SOURCES))
+
+.PHONY: all host ps3 clean
+all: host
+host: $(BUILD_DIR)/celestieman
+
+$(BUILD_DIR)/celestieman: $(HOST_OBJECTS)
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
+$(BUILD_DIR)/host/%.o: source/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+
+# Console integration is intentionally gated on a configured PSL1GHT toolchain.
+ps3:
+	@test -n "$(PS3DEV)" || (echo "PS3DEV is not set"; exit 1)
+	@test -n "$(PSL1GHT)" || (echo "PSL1GHT is not set"; exit 1)
+	@echo "PS3DEV/PSL1GHT detected; the console frontend is the next milestone."
+
+clean:
+	rm -rf $(BUILD_DIR)
