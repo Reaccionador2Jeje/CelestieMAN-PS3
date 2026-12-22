@@ -6,72 +6,49 @@ CelestieMan MOD is being developed as an original application with its own inter
 
 ## Current development
 
-The first implementation milestone focuses on the portable C++ core:
+The portable C++ core currently includes:
 
 - Persistent configuration and configurable storage paths.
 - Directory-based library discovery with per-entry metadata.
 - Local package manifest parsing and catalogue validation.
 - SHA-256 verification of homebrew package payloads.
-- Safe package staging into `/dev_hdd0/packages` on PS3 (the XMB Package Manager can then handle the actual installation); host builds use `Inbox/` under the configured data root.
-- A host-side diagnostic executable for testing the core before console integration.
+- Safe package staging into /dev_hdd0/packages on PS3 (the XMB Package Manager handles the actual installation); host builds use Inbox/ under the configured data root.
+- A host-side diagnostic executable and navigable interface preview.
+- A first Ubuntu remote-agent service with authenticated, read-only system diagnostics.
 
-This milestone does not install commercial game images, bypass licences, or download copyrighted game content. Package records are intended for homebrew applications that the user is authorized to install. The package manager verifies each payload against the manifest SHA-256 before staging it. It does not execute or silently install PKGs: the user reviews the staged file and completes installation through the PS3 XMB Package Manager. Native UI, direct installation integration, and hardware testing remain future work.
+Package records are intended for homebrew applications that the user is authorized to install. The package manager verifies each payload against the manifest SHA-256 before staging it. It does not silently install PKGs; the user completes installation through the PS3 XMB Package Manager.
+
+## Remote Ubuntu
+
+Ubuntu runs on a separate computer or server. CelestieMan MOD on PS3 is designed to become its controller; it does not run Proot or Ubuntu locally on HEN.
+
+The initial Ubuntu Agent is in remote/. It exposes authenticated API v1 endpoints for health, system information, storage, memory and uptime. The first version is read-only and does not provide an arbitrary remote shell or package installation. Deploy and security details are in docs/REMOTE_UBUNTU.md.
+
+The server agent is implemented, but the PS3 HTTPS transport, certificate validation, credential storage and live UI connection are not implemented yet. Do not treat the remote connection as operational until those parts are built and tested.
 
 ## Storage layout
 
-The default data root is `/dev_hdd0/CelestieMan` on the console. It can be overridden with `CELESTIE_HOME` for host-side testing.
+The default data root is /dev_hdd0/CelestieMan on the console. It can be overridden with CELESTIE_HOME for host-side testing.
 
-```
-/dev_hdd0/CelestieMan/
-├── Library/
-├── Packages/
-├── Repositories/
-├── Themes/
-├── Covers/
-├── Plugins/
-├── Logs/
-├── Config/
-└── Cache/
-```
+    /dev_hdd0/CelestieMan/
+    ├── Library/
+    ├── Packages/
+    ├── Repositories/
+    ├── Themes/
+    ├── Covers/
+    ├── Plugins/
+    ├── Logs/
+    ├── Config/
+    └── Cache/
 
 ## Build
 
-Host diagnostic build:
+    make host
+    ./build/celestieman --help
+    make ui
 
-```sh
-make host
-./build/celestieman --help
-```
-
-PS3 toolchain integration is a separate target. Set up PSL1GHT/PS3DEV first, then run `make ps3`. The current core has not yet been validated on physical hardware.
-
-## Library metadata
-
-Each library directory may contain a `celestie.ini` file:
-
-```ini
-name=My Homebrew
-title_id=ABCD12345
-category=homebrew
-version=1.0
-```
-
-## Package manifest format
-
-Package metadata uses a simple UTF-8 `.cpm` key/value format:
-
-```ini
-id=org.example.application
-name=Example Homebrew
-version=1.0.0
-publisher=Example Publisher
-type=homebrew
-file=example.pkg
-sha256=REPLACE_WITH_64_HEX_SHA256
-```
-
-Manifests are metadata only. Verify origin and contents before using any package.
+The PS3 toolchain integration is separate. Set up PSL1GHT/PS3DEV first; the current core has not yet been validated on physical hardware.
 
 ## Development
 
-See `docs/DEVELOPMENT.md` for module boundaries and the next milestones.
+See docs/DEVELOPMENT.md and docs/REMOTE_UBUNTU.md.
