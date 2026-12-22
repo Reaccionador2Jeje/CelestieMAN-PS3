@@ -5,10 +5,17 @@ CXXFLAGS += -std=c++11
 BUILD_DIR := build
 HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/shell/command_shell.cpp source/main.cpp
 HOST_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/host/%.o,$(HOST_SOURCES))
+UI_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/packages/package_manager.cpp source/ui/ui.cpp source/ui/main_ui.cpp
+UI_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/ui/%.o,$(UI_SOURCES))
 
-.PHONY: all host ps3 clean
+.PHONY: all host ui ps3 clean
 all: host
 host: $(BUILD_DIR)/celestieman
+
+ui: $(BUILD_DIR)/celestieman-ui
+
+$(BUILD_DIR)/celestieman-ui: $(UI_OBJECTS)
+\t$(CXX) $(CXXFLAGS) $^ -o $@
 
 $(BUILD_DIR)/celestieman: $(HOST_OBJECTS)
 	$(CXX) $(CXXFLAGS) $^ -o $@
