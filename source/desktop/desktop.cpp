@@ -15,6 +15,8 @@ const unsigned int COLOR_TEXT = 0x202a33;
 const unsigned int COLOR_MUTED = 0x87939d;
 const unsigned int COLOR_ACCENT = 0x3d7194;
 const unsigned int COLOR_SELECTED = 0xc9d9e4;
+const unsigned int COLOR_DESKTOP = 0x526b7b;
+const unsigned int COLOR_CARD = 0xf4f1e9;
 
 std::string join_path(const std::string& a, const std::string& b) {
     if (a.empty()) return b;
@@ -33,6 +35,9 @@ std::string base_name(const std::string& path) {
 }
 std::string app_name(DesktopApp app) {
     switch(app) {
+        case DesktopApp::Desktop: return "Escritorio";
+        case DesktopApp::GameCenter: return "Game Center";
+        case DesktopApp::Applications: return "Aplicaciones";
         case DesktopApp::Launcher: return "Inicio";
         case DesktopApp::Terminal: return "Terminal";
         case DesktopApp::Files: return "Archivos";
@@ -51,15 +56,16 @@ bool stat_entry(const std::string& path, bool& directory, unsigned long long& si
 } // namespace
 
 DesktopModel::DesktopModel(const AppConfig& config)
-    : config_(config), runtime_(config.home), file_directory_("/"),
-      selected_(0), active_(DesktopApp::Launcher), initialized_(false), running_(true) {}
+    : config_(config), runtime_(config.home), game_selected_(0), file_directory_("/"),
+      selected_(0), active_(DesktopApp::Desktop), initialized_(false), running_(true) {}
 
 bool DesktopModel::initialize(std::string* error) {
     if (!runtime_.initialize(error)) return false;
     initialized_ = true;
-    windows_.push_back({DesktopApp::Launcher,"Inicio",true,true});
+    windows_.push_back({DesktopApp::Desktop,"Escritorio",true,true});
     refresh_files();
-    status_ = "Runtime local iniciado";
+    refresh_games();
+    status_ = "Escritorio listo";
     return true;
 }
 
@@ -82,23 +88,37 @@ void DesktopModel::open(DesktopApp app) {
     if (!initialized_) return;
     focus(app);
     if (app == DesktopApp::Files) refresh_files();
+    if (app == DesktopApp::GameCenter) refresh_games();
 }
 
 void DesktopModel::close_active() {
-    if (active_ == DesktopApp::Launcher) return;
+    if (active_ == DesktopApp::Desktop) return;
     for (std::size_t i=0;i<windows_.size();++i) {
         if (windows_[i].app == active_) {
             windows_[i].visible = false;
             windows_[i].focused = false;
         }
     }
-    active_ = DesktopApp::Launcher;
-    focus(DesktopApp::Launcher);
+    active_ = DesktopApp::Desktop;
+    focus(DesktopApp::Desktop);
     status_ = "Ventana cerrada";
 }
 
 std::string DesktopModel::virtual_to_host(const std::string& path) const {
     return path == "/" ? runtime_.rootfs_path() : runtime_.rootfs_path()+path;
+}
+
+void DesktopModel::refresh_games() {
+    std::string error;
+    if (!game_library_.scan(config_.library, &error)) {
+        status_ = "Game Center: " + error;
+        return;
+    }
+    if (favorites_.size() < game_library_.entries().size())
+        favorites_.resize(game_library_.entries().size(), false);
+    if (game_selected_ >= game_library_.entries().size())
+        game_selected_ = game_library_.entries().empty() ? 0 : game_library_.entries().size()-1;
+    status_ = std::to_string(game_library_.entries().size()) + " elementos detectados";
 }
 
 void DesktopModel::refresh_files() {
@@ -143,24 +163,52 @@ void DesktopModel::navigate_directory(const std::string& path) {
 }
 
 void DesktopModel::activate_selection() {
-    if (active_ == DesktopApp::Launcher) {
+    if (active_ == DesktopApp::Desktop) {
         switch(selected_) {
-            case 0: open(DesktopApp::Terminal); return;
-            case 1: open(DesktopApp::Files); return;
-            case 2: open(DesktopApp::System); return;
-            case 3: open(DesktopApp::Settings); return;
+            case 0: open(DesktopApp::GameCenter); return;
+            case 1: open(DesktopApp::Applications); return;
+            case 2: open(DesktopApp::Files); return;
+            case 3: open(DesktopApp::System); return;
+            case 4: open(DesktopApp::Settings); return;
             default: return;
         }
     }
+    if (active_ == DesktopApp::Applications) {
+        switch(selected_) {
+            case 0: open(DesktopApp::Files); return;
+            case 1: open(DesktopApp::System); return;
+            case 2: open(DesktopApp::Settings); return;
+            case 3: open(DesktopApp::Terminal); return;
+            default: return;
+        }
+    }
+    if (active_ == DesktopApp::GameCenter) { activate_game(); return; }
     if (active_ == DesktopApp::Files && selected_ < files_.size()) {
         if (files_[selected_].directory) navigate_directory(files_[selected_].path);
         else status_ = "Archivo seleccionado: " + files_[selected_].name;
     }
 }
 
+void DesktopModel::activate_game() {
+    const std::vector<LibraryEntry>& entries = game_library_.entries();
+    if (game_selected_ >= entries.size()) {
+        status_ = "No hay elementos en la biblioteca";
+        return;
+    }
+    status_ = entries[game_selected_].name +
+        " seleccionado; lanzamiento pendiente de adaptador PS3";
+}
+
 void DesktopModel::handle(DesktopAction action) {
     if (!initialized_ || !running_) return;
-    if (action == DesktopAction::Home) { focus(DesktopApp::Launcher); return; }
+    if (action == DesktopAction::Home) { focus(DesktopApp::Desktop); return; }
+    if (action == DesktopAction::OpenGames) { open(DesktopApp::GameCenter); return; }
+    if (action == DesktopAction::OpenApplications) { open(DesktopApp::Applications); return; }
+    if (action == DesktopAction::ToggleFavorite && active_ == DesktopApp::GameCenter && game_selected_ < favorites_.size()) {
+        favorites_[game_selected_] = !favorites_[game_selected_];
+        status_ = favorites_[game_selected_] ? "Agregado a favoritos" : "Quitado de favoritos";
+        return;
+    }
     if (action == DesktopAction::Close || action == DesktopAction::Back) {
         if (active_ == DesktopApp::Files && file_directory_ != "/") {
             navigate_directory(parent_path(file_directory_));
@@ -178,10 +226,17 @@ void DesktopModel::handle(DesktopAction action) {
         else status_ = "Estado actualizado";
         return;
     }
-    const std::size_t count = active_ == DesktopApp::Launcher ? 4 :
-        (active_ == DesktopApp::Files ? files_.size() : 0);
-    if (action == DesktopAction::Up && selected_ > 0) --selected_;
-    if (action == DesktopAction::Down && selected_+1 < count) ++selected_;
+    const std::size_t count = active_ == DesktopApp::Desktop ? 5 :
+        (active_ == DesktopApp::Applications ? 4 :
+        (active_ == DesktopApp::Files ? files_.size() :
+        (active_ == DesktopApp::GameCenter ? game_library_.entries().size() : 0)));
+    if (active_ == DesktopApp::GameCenter) {
+        if (action == DesktopAction::Up && game_selected_ > 0) --game_selected_;
+        if (action == DesktopAction::Down && game_selected_+1 < count) ++game_selected_;
+    } else {
+        if (action == DesktopAction::Up && selected_ > 0) --selected_;
+        if (action == DesktopAction::Down && selected_+1 < count) ++selected_;
+    }
     if (action == DesktopAction::Confirm) activate_selection();
 }
 
@@ -198,6 +253,9 @@ bool DesktopModel::run_terminal_command(const std::string& command, RuntimeResul
 
 const std::vector<DesktopWindow>& DesktopModel::windows() const { return windows_; }
 const std::vector<DesktopEntry>& DesktopModel::files() const { return files_; }
+const std::vector<LibraryEntry>& DesktopModel::games() const { return game_library_.entries(); }
+const std::vector<bool>& DesktopModel::favorites() const { return favorites_; }
+std::size_t DesktopModel::game_selection() const { return game_selected_; }
 const std::string& DesktopModel::current_directory() const { return file_directory_; }
 const std::string& DesktopModel::terminal_output() const { return terminal_output_; }
 const std::string& DesktopModel::status() const { return status_; }
