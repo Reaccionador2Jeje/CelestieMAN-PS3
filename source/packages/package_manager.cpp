@@ -31,7 +31,7 @@ class Sha256 {
 public:
     Sha256():bits(0),used(0){const uint32_t init[8]={0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};for(int i=0;i<8;++i)h[i]=init[i];}
     void update(const unsigned char* p,std::size_t n){bits+=uint64_t(n)*8;while(n){unsigned take=64-used;if(take>n)take=unsigned(n);for(unsigned i=0;i<take;++i)block[used+i]=p[i];used+=take;p+=take;n-=take;if(used==64){transform(block);used=0;}}}
-    std::string finish(){uint64_t total=bits;unsigned char one=0x80;update(&one,1);unsigned char zero=0;while(used!=56)update(&zero,1);unsigned char len[8];for(int i=0;i<8;++i)len[7-i]=unsigned char(total>>(i*8));update(len,8);static const char* hex="0123456789abcdef";std::string out;for(int i=0;i<8;++i)for(int j=7;j>=0;--j){unsigned v=(h[i]>>(j*4))&15;out+=hex[v];}return out;}
+    std::string finish(){uint64_t total=bits;unsigned char one=0x80;update(&one,1);unsigned char zero=0;while(used!=56)update(&zero,1);unsigned char len[8];for(int i=0;i<8;++i)len[7-i]=static_cast<unsigned char>(total>>(i*8));update(len,8);static const char* hex="0123456789abcdef";std::string out;for(int i=0;i<8;++i)for(int j=7;j>=0;--j){unsigned v=(h[i]>>(j*4))&15;out+=hex[v];}return out;}
 };
 static bool hash_file(const std::string& path,std::string& hash,std::string* error){
     std::ifstream in(path.c_str(),std::ios::binary);if(!in){if(error)*error="Cannot open package payload: "+path;return false;}
