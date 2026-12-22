@@ -266,35 +266,55 @@ void DesktopModel::stop() { running_ = false; }
 
 DesktopView::DesktopView(DesktopCanvas& canvas) : canvas_(canvas) {}
 void DesktopView::draw(const DesktopModel& model) {
-    canvas_.clear(COLOR_BACKGROUND);
+    canvas_.clear(COLOR_DESKTOP);
     canvas_.rectangle(0,0,1280,42,COLOR_PANEL);
-    canvas_.text(24,15,0xffffff,"CelestieMan");
-    canvas_.text(1090,15,0xcbd5dc,"Linux Runtime");
+    canvas_.text(24,15,0xffffff,"CelestieMan MOD");
+    canvas_.text(1080,15,0xcbd5dc,"Escritorio");
     canvas_.rectangle(18,62,210,650,COLOR_PANEL);
-    canvas_.text(36,82,0xffffff,"Aplicaciones");
-    const char* launcher[] = {"Terminal","Archivos","Sistema","Configuracion"};
-    for(int i=0;i<4;++i) {
-        const unsigned int bg = model.active_app()==DesktopApp::Launcher && model.selection()==static_cast<std::size_t>(i) ? COLOR_ACCENT : COLOR_PANEL;
+    canvas_.text(36,82,0xffffff,"Lugares");
+    const char* places[] = {"Game Center","Aplicaciones","Archivos","Sistema","Ajustes"};
+    for (int i=0;i<5;++i) {
+        const unsigned int bg = model.active_app()==DesktopApp::Desktop &&
+            model.selection()==static_cast<std::size_t>(i) ? COLOR_ACCENT : COLOR_PANEL;
         canvas_.rectangle(28,116+i*54,190,44,bg);
-        canvas_.text(44,132+i*54,0xffffff,launcher[i]);
+        canvas_.text(44,132+i*54,0xffffff,places[i]);
     }
     canvas_.rectangle(246,62,1016,650,COLOR_WINDOW);
     canvas_.rectangle(246,62,1016,38,COLOR_ACCENT);
     canvas_.text(266,76,0xffffff,app_name(model.active_app()));
-    if (model.active_app()==DesktopApp::Files) {
+
+    if (model.active_app()==DesktopApp::GameCenter) {
+        canvas_.text(270,116,COLOR_TEXT,"Tu biblioteca local");
+        const std::vector<LibraryEntry>& games=model.games();
+        for (std::size_t i=0;i<games.size() && i<24;++i) {
+            const int y=154+static_cast<int>(i)*23;
+            if (i==model.game_selection()) canvas_.rectangle(260,y-4,980,22,COLOR_SELECTED);
+            const std::string star=(i<model.favorites().size() && model.favorites()[i]) ? "[*] " : "    ";
+            canvas_.text(274,y,COLOR_TEXT,star+games[i].name);
+            if (!games[i].title_id.empty()) canvas_.text(850,y,COLOR_MUTED,games[i].title_id);
+        }
+        if (games.empty()) canvas_.text(274,160,COLOR_TEXT,"Todavia no hay juegos registrados.");
+        canvas_.text(270,680,COLOR_ACCENT,"X Seleccionar  Cuadrado Favorito  O Volver");
+    } else if (model.active_app()==DesktopApp::Applications) {
+        const char* apps[]={"Administrador de archivos","Informacion del sistema","Ajustes","Herramientas avanzadas"};
+        for (int i=0;i<4;++i) {
+            const int x=280+(i%2)*450, y=150+(i/2)*150;
+            canvas_.rectangle(x,y,400,112,i==static_cast<int>(model.selection())?COLOR_SELECTED:COLOR_CARD);
+            canvas_.text(x+22,y+42,COLOR_TEXT,apps[i]);
+        }
+    } else if (model.active_app()==DesktopApp::Files) {
         canvas_.text(266,116,COLOR_TEXT,model.current_directory());
         const std::vector<DesktopEntry>& entries=model.files();
-        for(std::size_t i=0;i<entries.size() && i<25;++i) {
+        for (std::size_t i=0;i<entries.size() && i<25;++i) {
             const int y=152+static_cast<int>(i)*21;
-            if(i==model.selection()) canvas_.rectangle(260,y-3,980,20,COLOR_SELECTED);
+            if (i==model.selection()) canvas_.rectangle(260,y-3,980,20,COLOR_SELECTED);
             canvas_.text(274,y,COLOR_TEXT,(entries[i].directory?"[DIR] ":"      ")+entries[i].name);
         }
     } else if (model.active_app()==DesktopApp::Terminal) {
-        canvas_.text(266,118,COLOR_TEXT,"Terminal integrado - comandos integrados del runtime");
+        canvas_.text(266,118,COLOR_TEXT,"Herramientas avanzadas - terminal integrada");
         std::istringstream stream(model.terminal_output());
         std::string line; int y=148;
-        while(std::getline(stream,line) && y<690) { canvas_.text(270,y,COLOR_TEXT,line); y+=17; }
-        canvas_.text(270,680,COLOR_ACCENT,"Usa el teclado en la version de desarrollo; DualShock en el port PS3.");
+        while (std::getline(stream,line) && y<660) { canvas_.text(270,y,COLOR_TEXT,line); y+=17; }
     } else if (model.active_app()==DesktopApp::System) {
         canvas_.text(270,132,COLOR_TEXT,"CelestieMan Linux Runtime 0.1.0");
         canvas_.text(270,166,COLOR_TEXT,"Tipo: userspace nativo dentro de homebrew");
@@ -303,18 +323,17 @@ void DesktopView::draw(const DesktopModel& model) {
         canvas_.text(270,250,COLOR_TEXT,"RootFS: almacenamiento local de CelestieMan");
     } else if (model.active_app()==DesktopApp::Settings) {
         canvas_.text(270,132,COLOR_TEXT,"Ajustes del escritorio");
-        canvas_.text(270,166,COLOR_TEXT,"Resolucion: adaptada a la salida de video PS3");
-        canvas_.text(270,194,COLOR_TEXT,"Entrada: DualShock 3 (port nativo pendiente)");
-        canvas_.text(270,222,COLOR_TEXT,"Tema: clasico, paneles planos y ventanas sencillas");
+        canvas_.text(270,166,COLOR_TEXT,"Entrada: mando de PS3 (adaptador pendiente)");
+        canvas_.text(270,194,COLOR_TEXT,"Tema: escritorio clasico");
     } else {
-        canvas_.text(270,132,COLOR_TEXT,"Bienvenido al entorno local.");
-        canvas_.text(270,166,COLOR_TEXT,"Abre Terminal para ejecutar comandos integrados.");
-        canvas_.text(270,194,COLOR_TEXT,"Abre Archivos para explorar el RootFS.");
+        canvas_.text(270,132,COLOR_TEXT,"Bienvenido a CelestieMan MOD.");
+        canvas_.text(270,166,COLOR_TEXT,"Tu biblioteca, aplicaciones y archivos en un solo lugar.");
+        canvas_.text(270,194,COLOR_TEXT,"El runtime trabaja en segundo plano.");
+        canvas_.text(270,222,COLOR_TEXT,"No necesitas usar una terminal para jugar.");
     }
     canvas_.rectangle(0,724,1280,36,COLOR_PANEL);
     canvas_.text(20,736,0xffffff,model.status());
-    canvas_.text(900,736,0xcbd5dc,"X Abrir  O Volver  START Inicio  SELECT Cerrar");
-    canvas_.present();
+    canvas_.text(900,736,0xcbd5dc,"X Abrir  O Volver  START Escritorio");
 }
 
 void ConsoleDesktopCanvas::clear(unsigned int) {}
@@ -327,7 +346,8 @@ void DesktopApplication::draw() {
     view_.draw(model_);
     std::cout << "\n=== CELESTIEMAN DESKTOP PREVIEW ===\n"
               << "Active: " << app_name(model_.active_app()) << "\n"
-              << "Status: " << model_.status() << "\n";
+              << "Status: " << model_.status() << "\n"
+              << "Keys: w/s navigate, Enter open, b back, h desktop, g games, a apps, f files, t advanced terminal, q quit\n";
 }
 int DesktopApplication::run() {
     std::string error;
@@ -340,6 +360,8 @@ int DesktopApplication::run() {
         else if(input=="") model_.handle(DesktopAction::Confirm);
         else if(input=="b") model_.handle(DesktopAction::Back);
         else if(input=="h") model_.handle(DesktopAction::Home);
+        else if(input=="g") model_.handle(DesktopAction::OpenGames);
+        else if(input=="a") model_.handle(DesktopAction::OpenApplications);
         else if(input=="t") model_.handle(DesktopAction::OpenTerminal);
         else if(input=="f") model_.handle(DesktopAction::OpenFiles);
         else if(input=="y") model_.handle(DesktopAction::OpenSystem);
