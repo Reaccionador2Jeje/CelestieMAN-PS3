@@ -3,7 +3,7 @@ CPPFLAGS += -Iinclude
 CXXFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS += -std=c++11
 BUILD_DIR := build
-HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/main.cpp
+HOST_SOURCES := source/core/config.cpp source/library/game_library.cpp source/packages/manifest.cpp source/packages/catalog.cpp source/shell/command_shell.cpp source/main.cpp
 HOST_OBJECTS := $(patsubst source/%.cpp,$(BUILD_DIR)/host/%.o,$(HOST_SOURCES))
 
 .PHONY: all host ps3 clean
