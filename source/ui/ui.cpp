@@ -54,12 +54,12 @@ void UiModel::rebuild(){
         }else status_=error;
         if(items_.empty())items_.push_back({"Sin paquetes","Coloca manifiestos .cpm y sus PKG en "+config_.packages,UiPage::Packages});
     } else if(page_==UiPage::RemoteUbuntu){
-        items_.push_back({"Estado de conexion","Agente Ubuntu aun no conectado",page_});
+        items_.push_back({"Estado de conexion","Cliente de protocolo listo; transporte PS3 pendiente",page_});
         items_.push_back({"API remota","HTTPS | /v1/health y /v1/status",page_});
         items_.push_back({"Diagnosticos","Sistema, almacenamiento, memoria y uptime",page_});
         items_.push_back({"Seguridad","Token de acceso | acciones permitidas",page_});
         items_.push_back({"Volver al inicio","",UiPage::Home});
-        status_="Cliente PS3 pendiente; agente Ubuntu v0.1.0 disponible en el repositorio";
+        status_="Core cliente implementado; aun no existe conexion real desde PS3";
     } else if(page_==UiPage::Storage){
         items_.push_back({"Biblioteca",config_.library,page_});
         items_.push_back({"Paquetes",config_.packages,page_});
