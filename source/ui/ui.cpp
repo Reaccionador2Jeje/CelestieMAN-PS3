@@ -2,7 +2,6 @@
 #include "celestie/game_library.hpp"
 #include "celestie/catalog.hpp"
 #include <iostream>
-#include <sstream>
 namespace celestie {
 UiModel::UiModel(const AppConfig& c):config_(c),page_(UiPage::Home),selected_(0),running_(true){rebuild();}
 UiPage UiModel::page() const{return page_;}
@@ -10,7 +9,15 @@ std::size_t UiModel::selection() const{return selected_;}
 const std::vector<UiItem>& UiModel::items() const{return items_;}
 std::string UiModel::status() const{return status_;}
 std::string UiModel::page_title() const {
-    switch(page_){case UiPage::Home:return "Inicio";case UiPage::Library:return "Biblioteca";case UiPage::Packages:return "Administrador de paquetes";case UiPage::Storage:return "Almacenamiento";case UiPage::Settings:return "Configuracion";case UiPage::About:return "Acerca de";}
+    switch(page_){
+        case UiPage::Home:return "Inicio";
+        case UiPage::Library:return "Biblioteca";
+        case UiPage::Packages:return "Administrador de paquetes";
+        case UiPage::RemoteUbuntu:return "Ubuntu remoto";
+        case UiPage::Storage:return "Almacenamiento";
+        case UiPage::Settings:return "Configuracion";
+        case UiPage::About:return "Acerca de";
+    }
     return "CelestieMan";
 }
 void UiModel::go_home(){page_=UiPage::Home;selected_=0;rebuild();}
@@ -19,6 +26,7 @@ void UiModel::rebuild(){
     if(page_==UiPage::Home){
         items_.push_back({"Biblioteca","Explorar contenido local",UiPage::Library});
         items_.push_back({"Paquetes homebrew","Verificar y preparar archivos PKG",UiPage::Packages});
+        items_.push_back({"Ubuntu remoto","Administrar un servidor Ubuntu externo",UiPage::RemoteUbuntu});
         items_.push_back({"Almacenamiento","Rutas y espacio de trabajo",UiPage::Storage});
         items_.push_back({"Configuracion","Preferencias de la aplicacion",UiPage::Settings});
         items_.push_back({"Acerca de","Version y creditos",UiPage::About});
@@ -45,6 +53,13 @@ void UiModel::rebuild(){
             status_=std::to_string(items_.size())+" manifiestos locales";
         }else status_=error;
         if(items_.empty())items_.push_back({"Sin paquetes","Coloca manifiestos .cpm y sus PKG en "+config_.packages,UiPage::Packages});
+    } else if(page_==UiPage::RemoteUbuntu){
+        items_.push_back({"Estado de conexion","Agente Ubuntu aun no conectado",page_});
+        items_.push_back({"API remota","HTTPS | /v1/health y /v1/status",page_});
+        items_.push_back({"Diagnosticos","Sistema, almacenamiento, memoria y uptime",page_});
+        items_.push_back({"Seguridad","Token de acceso | acciones permitidas",page_});
+        items_.push_back({"Volver al inicio","",UiPage::Home});
+        status_="Cliente PS3 pendiente; agente Ubuntu v0.1.0 disponible en el repositorio";
     } else if(page_==UiPage::Storage){
         items_.push_back({"Biblioteca",config_.library,page_});
         items_.push_back({"Paquetes",config_.packages,page_});
