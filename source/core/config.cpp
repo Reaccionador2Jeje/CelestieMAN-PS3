@@ -38,11 +38,11 @@ AppConfig AppConfig::defaults() {
 #endif
     c.library=path_join(c.home,"Library"); c.packages=path_join(c.home,"Packages");
     c.repositories=path_join(c.home,"Repositories"); c.themes=path_join(c.home,"Themes");
-    c.logs=path_join(c.home,"Logs"); c.cache=path_join(c.home,"Cache");
+    c.logs=path_join(c.home,"Logs"); c.cache=path_join(c.home,"Cache");\n    c.inbox=path_join(c.home,"Inbox");
     return c;
 }
 bool AppConfig::ensure_directories(std::string* error) const {
-    const std::string paths[] = {home,library,packages,repositories,themes,logs,cache};
+    const std::string paths[] = {home,library,packages,repositories,themes,logs,cache,inbox};
     for (std::size_t i=0;i<sizeof(paths)/sizeof(paths[0]);++i) {
         if (!make_tree(paths[i])) {
             if (error) *error="Cannot create directory: "+paths[i];
