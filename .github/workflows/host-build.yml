@@ -16,7 +16,7 @@ jobs:
       - name: Build navigable interface
         run: make ui
       - name: Smoke test interface navigation
-        run: printf 's\
+        run: printf '%b' 's\n\nq\n' | CELESTIE_HOME="$RUNNER_TEMP/celestie-ui-test" ./build/celestieman-ui
 \
 q\
 ' | CELESTIE_HOME=\"$RUNNER_TEMP/celestie-ui-test\" ./build/celestieman-ui
