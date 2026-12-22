@@ -10,10 +10,10 @@ The first implementation milestone focuses on the portable C++ core:
 
 - Persistent configuration and configurable storage paths.
 - Directory-based library discovery with per-entry metadata.
-- Local package manifest parsing and catalogue validation.
+- Local package manifest parsing and catalogue validation.\n- SHA-256 verification of homebrew package payloads.\n- Safe package staging into `/dev_hdd0/packages` on PS3 (the XMB Package Manager can then handle the actual installation); host builds use `Inbox/` under the configured data root.
 - A host-side diagnostic executable for testing the core before console integration.
 
-This milestone does not install commercial game images, bypass licences, or download copyrighted game content. Package records are intended for homebrew applications that the user is authorized to install. The package catalogue validates metadata and file presence; actual PS3 package installation and graphical integration require separate console-side implementation and hardware testing.
+This milestone does not install commercial game images, bypass licences, or download copyrighted game content. Package records are intended for homebrew applications that the user is authorized to install. The package manager verifies each payload against the manifest SHA-256 before staging it. It does not execute or silently install PKGs: the user reviews the staged file and completes installation through the PS3 XMB Package Manager. Native UI, direct installation integration, and hardware testing remain future work.
 
 ## Storage layout
 
