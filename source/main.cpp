@@ -3,16 +3,18 @@
 #include "celestie/catalog.hpp"
 #include "celestie/command_shell.hpp"
 #include "celestie/linux_runtime.hpp"
+#include "celestie/desktop.hpp"
 #include <iostream>
 #include <string>
 
 static void help() {
     std::cout<<"CelestieMan MOD - PS3 homebrew management core\n"
-             <<"Usage: celestieman [--help] [--scan] [--shell] [--linux]\n"
+             <<"Usage: celestieman [--help] [--desktop] [--scan] [--shell] [--linux]\n"
              <<"  --help   Show help\n"
              <<"  --scan   Inspect library and package metadata\n"
              <<"  --shell  Start the CelestieMan management shell\n"
-             <<"  --linux  Start the isolated native Linux Runtime shell\n";
+             <<"  --linux  Start the isolated native Linux Runtime diagnostic shell\n"
+             <<"  --desktop Start the gamer-first desktop environment (default)\n";
 }
 
 static int run_linux_runtime(const celestie::AppConfig& config) {
@@ -38,11 +40,12 @@ static int run_linux_runtime(const celestie::AppConfig& config) {
 }
 
 int main(int argc,char** argv) {
-    bool scan=false, shell=false, linux_runtime=false;
+    bool scan=false, shell=false, linux_runtime=false, desktop=false;
     for(int i=1;i<argc;++i) {
         const std::string a(argv[i]);
         if(a=="--help"||a=="-h"){help();return 0;}
         if(a=="--scan")scan=true;
+        else if(a=="--desktop")desktop=true;
         else if(a=="--shell")shell=true;
         else if(a=="--linux")linux_runtime=true;
         else {std::cerr<<"Unknown option: "<<a<<"\n";help();return 2;}
@@ -52,11 +55,12 @@ int main(int argc,char** argv) {
     if(!c.ensure_directories(&error)){std::cerr<<"[storage] "<<error<<"\n";return 1;}
     std::cout<<"\n CELESTIEMAN MOD\n ----------------\n Home: "<<c.home<<"\n";
     if(linux_runtime) return run_linux_runtime(c);
+    if(desktop || (!scan && !shell)) { celestie::DesktopApplication app(c); return app.run(); }
     if(shell) {
         celestie::CommandShell terminal(c);
         return terminal.run();
     }
-    if(!scan){std::cout<<"Core initialized. Run --scan, --shell or --linux.\n";return 0;}
+    if(!scan){std::cout<<"Core initialized.\n";return 0;}
     celestie::GameLibrary lib;
     if(lib.scan(c.library,&error)) {
         std::cout<<"\n[Game Center] "<<lib.entries().size()<<" entries\n";
