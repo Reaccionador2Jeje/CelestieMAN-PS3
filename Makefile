@@ -15,12 +15,16 @@ host: $(BUILD_DIR)/celestieman
 ui: $(BUILD_DIR)/celestieman-ui
 
 $(BUILD_DIR)/celestieman-ui: $(UI_OBJECTS)
-\t$(CXX) $(CXXFLAGS) $^ -o $@
+	$(CXX) $(CXXFLAGS) $^ -o $@
 
 $(BUILD_DIR)/celestieman: $(HOST_OBJECTS)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
 $(BUILD_DIR)/host/%.o: source/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/ui/%.o: source/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
