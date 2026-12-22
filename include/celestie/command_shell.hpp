@@ -10,7 +10,7 @@ private:
     const AppConfig& config_;
     void print_help() const;
     void show_library() const;
-    void show_packages() const;
+    void show_packages() const;\n    void package_command(const std::string& line) const;
 };
 }
 #endif
