@@ -120,3 +120,10 @@ The workflow `.github/workflows/ps3-package.yml` runs when files under `ps3/` ch
 When the workflow succeeds, download **CelestieMan-MOD-PS3-PKG** from that run's Artifacts section. The artifact contains `celestieman.pkg` and its SHA-256 checksum. Artifacts are temporary CI outputs (14-day retention), not a published stable release.
 
 The native program is still an early bootstrap: it registers the GameOS exit callback, initializes controller input and exits on CROSS. It is not yet the desktop interface and must not be mistaken for the complete gamer-facing application. Hardware testing is still required before calling it a usable release.
+
+
+### Native RSX desktop
+
+The PS3 target now has a first native RSX-rendered desktop instead of the blank launch loop. It initializes the display/framebuffers, draws a 2D desktop with a left navigation rail and status/footer areas, and reads DualShock input. The initial menu contains Game Center, Applications, File Manager, System Status, Settings and Advanced Terminal. D-pad Up/Down moves the selection, CROSS opens the selected section, CIRCLE returns to the home view, and START exits to the XMB.
+
+This is the first graphical foundation, not the complete app: the sections currently share a common placeholder content panel. Game discovery, file operations, system metrics, terminal execution and real game launching still need their own implementations. Test the resulting PKG on a spare/test setup before relying on it.
