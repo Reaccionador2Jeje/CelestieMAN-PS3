@@ -26,6 +26,7 @@ static const int item_count=8;
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
+static int sort_mode=0, show_details=1, package_valid=-1;
 static int game_count=0;
 static void upper_copy(char *dst,const char *src,int cap);
 static int detail_cached_page=-9, detail_cached_index=-9;
@@ -211,6 +212,48 @@ static void scan_packages(void) {
         closedir(d);
     }
 }
+
+static void sort_entries(void) {
+    for(int i=1;i<entry_count;i++){
+        Entry value=entries[i];int j=i-1;
+        while(j>=0){
+            int cmp=strcmp(entries[j].name,value.name);
+            if(sort_mode)cmp=-cmp;
+            if(cmp<=0)break;
+            entries[j+1]=entries[j];j--;
+        }
+        entries[j+1]=value;
+    }
+}
+static int validate_selected_package(void) {
+    if(selected<0||selected>=entry_count||!has_pkg_extension(entries[selected].name))return 0;
+    for(unsigned int r=0;r<sizeof(package_roots)/sizeof(package_roots[0]);r++){
+        DIR*d=opendir(package_roots[r]);if(!d)continue;struct dirent*de;int found=0;
+        while((de=readdir(d))!=NULL){char upper[96];upper_copy(upper,de->d_name,sizeof(upper));if(strcmp(upper,entries[selected].name))continue;
+            char path[512];int n=snprintf(path,sizeof(path),"%s/%s",package_roots[r],de->d_name);
+            if(n>0&&(size_t)n<sizeof(path)){FILE*fp=fopen(path,"rb");if(fp){unsigned char magic[4];size_t got=fread(magic,1,4,fp);fclose(fp);package_valid=(got==4&&magic[0]==0x7f&&magic[1]=='P'&&magic[2]=='K'&&magic[3]=='G');found=1;}}
+            break;
+        }
+        closedir(d);if(found)return package_valid;
+    }
+    package_valid=0;return 0;
+}
+static void draw_circle(int cx,int cy,int radius,unsigned int color) {
+    for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)if(x*x+y*y<=radius*radius)rect(cx+x,cy+y,1,1,color);
+}
+static void draw_category_icon(int x,int y,int kind,int active) {
+    unsigned int color=active?0x70dfff:0x7192a8;
+    draw_circle(x,y,22,active?0x174d69:0x142b3b);
+    if(kind==0){rect(x-10,y-8,20,16,color);rect(x-6,y-12,12,4,color);rect(x-4,y-4,8,8,0x102338);}
+    else if(kind==1){rect(x-10,y-11,20,22,color);rect(x-6,y-7,12,2,0x102338);rect(x-6,y-2,12,2,0x102338);rect(x-6,y+3,8,2,0x102338);}
+    else if(kind==2){rect(x-11,y-8,22,16,color);rect(x-7,y-12,9,4,color);rect(x-7,y-4,14,2,0x102338);}
+    else if(kind==3){draw_circle(x,y,12,color);draw_circle(x,y,5,0x102338);}
+    else if(kind==4){draw_circle(x,y,10,color);draw_circle(x,y,4,0x102338);rect(x-2,y-15,4,5,color);rect(x-2,y+10,4,5,color);rect(x-15,y-2,5,4,color);rect(x+10,y-2,5,4,color);}
+    else if(kind==5){rect(x-10,y-10,20,20,color);rect(x-5,y-5,10,10,0x102338);}
+    else if(kind==6){rect(x-11,y-12,22,24,color);rect(x-7,y-7,14,3,0x102338);rect(x-7,y-1,14,3,0x102338);rect(x-7,y+5,9,3,0x102338);}
+    else {rect(x-10,y-10,20,20,color);rect(x-2,y-7,4,14,0x102338);rect(x-7,y-2,14,4,0x102338);}
+}
+
 static void set_status(const char *s){upper_copy(status_line,s,sizeof(status_line));}
 static void open_file_entry(void) {
     if(selected<0||selected>=entry_count)return;
@@ -249,110 +292,88 @@ static void draw_list(int x,int y,int max_rows) {
     if(entry_count==0)text_draw(x,y,"NO ITEMS FOUND",0xd2e4ec,1);
 }
 static void draw(void) {
-    const unsigned int bg=theme?0x101f2b:0x07121f;
-    const unsigned int panel=theme?0x1b3040:0x102338;
-    const unsigned int cyan=0x55cfff, muted=0xa8c0d0, white=0xf4f8fc;
+    const unsigned int bg=theme==0?0x07131f:(theme==1?0x10202c:0x151b28);
+    const unsigned int panel=theme==0?0x10283a:(theme==1?0x1b3443:0x292b3d);
+    const unsigned int cyan=0x62d7ff, muted=0xb0c4d0, white=0xf4f8fc;
+    const int active=(page<0?selected:page);
+    const int cat_x[8]={92,248,404,560,716,872,1028,1184};
+    const char *cat_short[8]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PKG","UPDATE"};
     rect(0,0,1280,720,bg);
-    /* Native-console inspired XMB layout, drawn in a 1280x720 virtual canvas. */
-    rect(0,0,1280,116,0x071a2b);
-    text_draw(54,25,"CELESTIEMAN",white,2);
-    text_draw(54,55,"MODIFICATION - GAMEOS",muted,1);
-    text_draw(1050,32,"PLAYSTATION 3",muted,1);
-    rect(0,112,1280,2,0x2b799b);
+    /* Soft horizontal bands recreate the calm blue XMB background without copying Sony assets. */
+    for(int y=0;y<720;y+=4){unsigned int shade=(unsigned int)(y/4);unsigned int base=theme==2?0x1b2232:0x081725;rect(0,y,1280,4,base+(shade%9)*0x000101);}
+    rect(0,0,1280,82,0x07121e);
+    text_draw(54,20,"CELESTIEMAN MOD",white,2);
+    text_draw(55,48,"GAMEOS  /  HOME BREW MANAGEMENT",muted,1);
+    text_draw(1030,28,"PLAYSTATION 3",muted,1);
+    rect(0,80,1280,2,0x315a70);
 
-    const int cat_x[8]={42,190,338,486,634,782,930,1078};
-    const char *cat_short[8]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PACKAGES","UPDATE"};
     for(int i=0;i<item_count;i++){
-        int x=cat_x[i];
-        if((page==-1&&selected==i)||(page==i)){
-            rect(x-12,128,145,54,0x164d6c);
-            rect(x-12,178,145,3,cyan);
-        }
-        text_draw(x,148,cat_short[i],(page==-1&&selected==i)||(page==i)?white:muted,1);
+        int x=cat_x[i],is_active=(active==i);
+        draw_category_icon(x,122,i,is_active);
+        text_draw(x-38,157,cat_short[i],is_active?white:muted,1);
+        if(is_active)rect(x-48,176,96,3,cyan);
     }
-    rect(42,205,1196,430,panel);
     if(page==-1){
-        text_draw(82,248,"WELCOME",cyan,2);
-        text_draw(82,300,"SELECT A CATEGORY WITH LEFT OR RIGHT.",white,1);
-        text_draw(82,330,"PRESS CROSS OR DOWN TO OPEN IT.",muted,1);
-        text_draw(82,390,items[selected],white,2);
-        const char *desc[7]={
-            "Browse local game folders and inspect PARAM.SFO metadata.",
-            "Browse installed GameOS application folders.",
-            "Browse files and directories on the console.",
-            "View basic console and runtime status.",
-            "Change the appearance of this interface.",
-            "Advanced command interface is not available yet.",
-            "Find local PKG files and open the XMB installation guide."
-        };
-        text_draw(82,438,desc[selected],muted,1);
-        text_draw(82,520,"THIS BUILD DOES NOT LAUNCH GAMES OR INSTALL PKGS DIRECTLY.",0x83b8ce,1);
-    } else if(page==0){
-        text_draw(78,235,"GAME CENTER",white,2);
-        char count[48];snprintf(count,sizeof(count),"LOCAL FOLDERS: %d",game_count);
-        text_draw(78,272,count,cyan,1);
-        draw_list(90,315,8);load_selected_metadata();
-        text_draw(760,320,"SELECTED GAME",cyan,1);
-        text_draw(760,356,detail_title,white,1);
-        text_draw(760,386,detail_id,muted,1);
-        text_draw(760,416,detail_version,muted,1);
-        text_draw(760,478,"CROSS  RESCAN LIBRARY",white,1);
-        text_draw(760,508,"GAME LAUNCH IS NOT IMPLEMENTED",muted,1);
-    } else if(page==1){
-        text_draw(78,235,"APPLICATIONS",white,2);
-        text_draw(78,272,"INSTALLED GAMEOS APPLICATION FOLDERS",muted,1);
-        draw_list(90,315,8);load_selected_metadata();
-        text_draw(760,320,"APPLICATION DETAILS",cyan,1);
-        text_draw(760,356,detail_title,white,1);
-        text_draw(760,386,detail_id,muted,1);
-        text_draw(760,416,detail_version,muted,1);
-        text_draw(760,478,"CROSS  RESCAN APPLICATIONS",white,1);
-    } else if(page==2){
-        text_draw(78,235,"FILE BROWSER",white,2);
-        text_draw(78,272,current_path,cyan,1);
-        draw_list(90,315,9);
-        text_draw(760,478,"CROSS  OPEN FOLDER",white,1);
-        text_draw(760,508,"CIRCLE  GO TO PARENT",muted,1);
-        text_draw(760,538,"FILES ARE READ ONLY IN THIS BUILD",muted,1);
-    } else if(page==6){
-        text_draw(78,235,"PACKAGE CENTER",white,2);
-        text_draw(78,272,"LOCAL INSTALLER FILES",muted,1);
-        draw_list(90,315,9);
-        if(entry_count>0&&selected<entry_count){
-            char size_line[64];snprintf(size_line,sizeof(size_line),"SIZE: %lu BYTES",entries[selected].size);
-            text_draw(760,356,entries[selected].name,white,1);
-            text_draw(760,386,size_line,muted,1);
-        }
-        text_draw(760,478,"CROSS  REFRESH PKG LIST",white,1);
-        text_draw(760,508,"INSTALL USING XMB PACKAGE MANAGER",cyan,1);
-    } else if(page==7){
-        text_draw(78,235,"SOFTWARE UPDATES",white,2);
-        text_draw(90,285,"INSTALLED VERSION: 0.1.0",muted,1);
-        text_draw(90,325,update_latest_version(),cyan,2);
-        text_draw(90,375,update_status(),white,1);
-        text_draw(90,445,update_is_available()?"CROSS  DOWNLOAD AND VERIFY PKG":"CROSS  CHECK GITHUB AGAIN",muted,1);
-        text_draw(90,485,"SAVED TO /DEV_HDD0/PACKAGES/",muted,1);
-        text_draw(90,525,"THEN INSTALL WITH XMB PACKAGE MANAGER",cyan,1);
-    } else if(page==3){
-        text_draw(78,235,"SYSTEM STATUS",white,2);
-        text_draw(90,310,"DISPLAY: ACTIVE",muted,1);
-        text_draw(90,350,"CONTROLLER: PAD INPUT",muted,1);
-        text_draw(90,390,"STORAGE: BROWSE AVAILABLE",muted,1);
-        text_draw(90,430,"HEN: REQUIRED FOR HOMEBREW",muted,1);
-    } else if(page==4){
-        text_draw(78,235,"SETTINGS",white,2);
-        text_draw(90,310,"APPEARANCE",cyan,1);
-        text_draw(90,350,theme?"THEME: LIGHT BLUE":"THEME: DARK BLUE",white,1);
-        text_draw(90,410,"CROSS  CHANGE THEME",muted,1);
+        rect(54,218,1172,390,panel);
+        text_draw(92,258,"WELCOME BACK",cyan,2);
+        text_draw(92,310,"YOUR PLAYSTATION 3",white,2);
+        text_draw(92,365,"Choose a section above to manage games, homebrew and files.",muted,1);
+        text_draw(92,414,"GAME LIBRARY",cyan,1);
+        char line[96];snprintf(line,sizeof(line),"GAMES FOUND: %d",game_count);text_draw(92,448,line,white,1);
+        snprintf(line,sizeof(line),"INSTALLED APPS: %d",entry_count);text_draw(92,480,line,muted,1);
+        text_draw(690,414,"QUICK ACCESS",cyan,1);
+        text_draw(690,448,"GAME CENTER       Browse local game folders",white,1);
+        text_draw(690,480,"PACKAGE CENTER    Inspect local PKG files",white,1);
+        text_draw(690,512,"FILE MANAGER      Browse HDD and USB storage",white,1);
+        text_draw(690,544,"SOFTWARE UPDATE   Check the GitHub release",white,1);
+        text_draw(92,560,"CROSS OPEN SECTION     LEFT / RIGHT CHANGE CATEGORY",0x7eb4ca,1);
     } else {
-        text_draw(78,235,"TOOLS",white,2);
-        text_draw(90,310,"ADVANCED TERMINAL",cyan,1);
-        text_draw(90,350,"NOT AVAILABLE IN THIS BUILD",muted,1);
-        text_draw(90,410,"CIRCLE  BACK TO CATEGORIES",muted,1);
+        rect(48,218,1184,390,panel);
+        text_draw(82,244,items[page],cyan,2);
+        text_draw(82,278,"CELESTIEMAN CONTROL CENTER",muted,1);
+        if(page==0){
+            char count[64];snprintf(count,sizeof(count),"LOCAL GAME FOLDERS: %d",game_count);text_draw(82,312,count,white,1);
+            draw_list(92,352,7);load_selected_metadata();
+            if(show_details){
+                rect(730,310,460,254,theme==2?0x34364a:0x142f42);
+                text_draw(760,338,"GAME INFORMATION",cyan,1);
+                text_draw(760,382,detail_title,white,2);
+                text_draw(760,420,detail_id,muted,1);
+                text_draw(760,450,detail_version,muted,1);
+                text_draw(760,500,"CROSS  RESCAN LIBRARY",white,1);
+                text_draw(760,528,sort_mode?"SQUARE  SORT: Z - A":"SQUARE  SORT: A - Z",muted,1);
+            }
+        } else if(page==1){
+            text_draw(82,312,"INSTALLED GAMEOS APPLICATIONS",white,1);draw_list(92,352,7);load_selected_metadata();
+            if(show_details){rect(730,310,460,254,theme==2?0x34364a:0x142f42);text_draw(760,338,"APPLICATION DETAILS",cyan,1);text_draw(760,382,detail_title,white,2);text_draw(760,420,detail_id,muted,1);text_draw(760,450,detail_version,muted,1);text_draw(760,520,"SQUARE  CHANGE SORT ORDER",muted,1);}
+        } else if(page==2){
+            text_draw(82,312,current_path,cyan,1);draw_list(92,352,8);
+            if(show_details&&entry_count>0&&selected<entry_count){rect(730,310,460,254,theme==2?0x34364a:0x142f42);text_draw(760,338,"SELECTED ITEM",cyan,1);text_draw(760,382,entries[selected].name,white,2);char size[64];snprintf(size,sizeof(size),"SIZE: %lu BYTES",entries[selected].size);text_draw(760,424,size,muted,1);text_draw(760,500,"CROSS  OPEN FOLDER",white,1);text_draw(760,528,"CIRCLE  PARENT DIRECTORY",muted,1);}
+        } else if(page==6){
+            text_draw(82,312,"LOCAL PLAYSTATION PACKAGE FILES",white,1);draw_list(92,352,8);
+            if(show_details){rect(730,310,460,254,theme==2?0x34364a:0x142f42);text_draw(760,338,"PACKAGE INSPECTOR",cyan,1);
+                if(entry_count>0&&selected<entry_count){text_draw(760,382,entries[selected].name,white,1);char size[64];snprintf(size,sizeof(size),"SIZE: %lu BYTES",entries[selected].size);text_draw(760,416,size,muted,1);text_draw(760,454,package_valid<0?"CROSS  REFRESH LIST":(package_valid?"PKG HEADER: VALID":"PKG HEADER: INVALID"),package_valid==0?0xffa080:muted,1);text_draw(760,500,"TRIANGLE  INSPECT SELECTED PKG",white,1);}
+                text_draw(760,536,"INSTALL WITH XMB PACKAGE MANAGER",cyan,1);
+            }
+        } else if(page==7){
+            text_draw(90,330,"INSTALLED VERSION: 0.1.0",muted,1);text_draw(90,374,update_latest_version(),cyan,2);text_draw(90,418,update_status(),white,1);
+            text_draw(90,482,update_is_available()?"CROSS  DOWNLOAD AND VERIFY UPDATE":"CROSS  CHECK FOR UPDATES",white,1);
+            text_draw(90,526,"VERIFIED PKG IS SAVED IN /DEV_HDD0/PACKAGES",muted,1);
+        } else if(page==3){
+            text_draw(90,330,"DISPLAY: ACTIVE",white,1);text_draw(90,370,"CONTROLLER: DUALSHOCK INPUT",muted,1);text_draw(90,410,"HOMEBREW: PS3HEN REQUIRED",muted,1);
+            char status[80];snprintf(status,sizeof(status),"GAME FOLDERS: %d",game_count);text_draw(90,460,status,cyan,1);text_draw(90,500,"CROSS  REFRESH LIBRARY COUNTS",white,1);
+        } else if(page==4){
+            text_draw(90,330,"INTERFACE APPEARANCE",cyan,1);text_draw(90,378,theme==0?"THEME: MIDNIGHT BLUE":(theme==1?"THEME: SLATE":"THEME: PURPLE NIGHT"),white,2);
+            text_draw(90,440,"CROSS  CYCLE COLOUR THEME",white,1);text_draw(90,480,"TRIANGLE  SHOW / HIDE DETAIL PANELS",muted,1);
+        } else if(page==5){
+            text_draw(90,330,"LIBRARY TOOLS",cyan,1);text_draw(90,378,"CROSS      RESCAN GAMES + APPLICATIONS",white,1);text_draw(90,418,"SQUARE     REFRESH LOCAL PKG LIST",white,1);text_draw(90,458,"TRIANGLE   CHECK SOFTWARE UPDATE",white,1);
+            text_draw(90,518,"TOOLS RUN LOCAL SCANS; THEY DO NOT MODIFY GAME DATA.",muted,1);
+        }
     }
-    rect(42,654,1196,1,0x31546b);
-    text_draw(58,674,"UP/DOWN SELECT     CROSS OPEN / ACTION     CIRCLE BACK     START HOME",muted,1);
-    text_draw(990,674,status_line,cyan,1);
+    rect(48,638,1184,1,0x31546b);
+    text_draw(62,660,"UP/DOWN SELECT   CROSS ACTION   CIRCLE BACK   START HOME",muted,1);
+    text_draw(62,688,status_line,cyan,1);
+    text_draw(1000,688,"XMB STYLE  /  CELESTIEMAN",muted,1);
 }
 int main(void) {
     padInfo pads; padData data; u32 previous=0;
@@ -365,7 +386,7 @@ int main(void) {
     while(running){
         sysUtilCheckCallback();if(pad_ready)ioPadGetInfo(&pads);
         for(int i=0;i<MAX_PADS;i++)if(pad_ready&&pads.status[i]&&ioPadGetData(i,&data)==0){
-            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START;
+            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START|data.BTN_SQUARE|data.BTN_TRIANGLE;
             u32 pressed=now&~previous;previous=now;
             if(page==-1){
                 if(pressed&data.BTN_LEFT){if(selected>0)selected--;}
@@ -392,8 +413,8 @@ int main(void) {
                             else set_status(update_status());
                         } else {set_status("CHECKING GITHUB RELEASES");update_check();set_status(update_status());}
                     }
-                    else if(page==4){theme^=1;set_status(theme?"LIGHT BLUE THEME":"DARK BLUE THEME");}
-                    else if(page==5){set_status("TERMINAL NOT AVAILABLE");}
+                    else if(page==4){theme=(theme+1)%3;set_status(theme==0?"MIDNIGHT BLUE":(theme==1?"SLATE THEME":"PURPLE NIGHT"));}
+                    else if(page==5){scan_game_roots();int games=game_count;scan_apps();int apps=entry_count;scan_packages();char summary[72];snprintf(summary,sizeof(summary),"SCANNED: %d GAMES / %d APPS / %d PKGS",games,apps,entry_count);set_status(summary);}
                     else if(page==3){set_status("STATUS VIEW - NO SYSTEM CHANGES");}
                 }
             }
