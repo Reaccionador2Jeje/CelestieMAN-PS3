@@ -16,7 +16,7 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 
 static volatile int running=1;
 static unsigned int *canvas=0, *rsx_canvas=0;
-static int selected=0, page=0, scroll=0, theme=0;
+static int selected=0, page=-1, scroll=0, theme=0;
 static char current_path[256]="/dev_hdd0";
 static char status_line[72]="READY";
 static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL"};
@@ -165,16 +165,16 @@ static void draw(void) {
     text_draw(cm_width-205,22,"PLAYSTATION 3",0xb9dce9,1);
     rect(18,82,cm_width-36,cm_height-112,panel); rect(18,82,220,cm_height-112,0x0c2d42);
     text_draw(38,104,"MAIN MENU",0x78d9f5,1);
-    for(int i=0;i<item_count;i++){int y=139+i*49;if(i==selected&&page==0){rect(28,y-8,200,39,0x12618a);rect(28,y-8,4,39,0x56d7ff);}text_draw(43,y,items[i],i==selected&&page==0?0xffffff:0xb7cbd5,1);}
+    for(int i=0;i<item_count;i++){int y=139+i*49;if(i==selected&&page==-1){rect(28,y-8,200,39,0x12618a);rect(28,y-8,4,39,0x56d7ff);}text_draw(43,y,items[i],i==selected&&page==-1?0xffffff:0xb7cbd5,1);}
     rect(255,96,cm_width-273,cm_height-140,theme?0x1b4055:0x0b2638);
     if(page==0){
         text_draw(280,116,"GAME CENTER",0xffffff,2); text_draw(280,153,"LOCAL GAME DIRECTORIES",0x70d8f5,1);
-        scan_game_roots(); char count[40];snprintf(count,sizeof(count),"FOLDERS FOUND: %d",game_count);text_draw(280,177,count,0xd2e4ec,1);
+        char count[40];snprintf(count,sizeof(count),"FOLDERS FOUND: %d",game_count);text_draw(280,177,count,0xd2e4ec,1);
         draw_list(280,207,6);
         text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==1){
         text_draw(280,116,"APPLICATIONS",0xffffff,2);text_draw(280,153,"GAMEOS APPLICATION FOLDERS",0x70d8f5,1);
-        scan_apps();draw_list(280,185,7);text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
+        draw_list(280,185,7);text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==2){
         text_draw(280,116,"FILE MANAGER",0xffffff,2);text_draw(280,153,current_path,0x70d8f5,1);
         draw_list(280,185,7);text_draw(280,cm_height-48,"UP/DOWN: SELECT  CROSS: OPEN  CIRCLE: BACK",0x9db9c7,1);
