@@ -10,7 +10,7 @@ include $(PSL1GHT)/ppu_rules
 TARGET := celestieman
 BUILD := build
 SOURCES := source
-INCLUDES :=
+INCLUDES := include
 TITLE := CelestieMan MOD
 APPID := CELM00001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
