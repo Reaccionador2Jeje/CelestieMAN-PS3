@@ -421,7 +421,7 @@ void DesktopApplication::draw() {
     std::cout << "\n=== CELESTIEMAN DESKTOP PREVIEW ===\n"
               << "Active: " << app_name(model_.active_app()) << "\n"
               << "Status: " << model_.status() << "\n"
-              << "Keys: w/s navigate, Enter open, b back, h desktop, g games, a apps, f files, t advanced terminal, q quit\n";
+              << "Keys: w/s navigate, Enter open, b back, h desktop, g games, c filter, o sort, i details, * favorite, a apps, f files, t advanced terminal, q quit\n";
 }
 int DesktopApplication::run() {
     std::string error;
