@@ -20,19 +20,20 @@ static unsigned int *canvas=0, *rsx_canvas=0;
 static int selected=0, page=-1, scroll=0, theme=0;
 static char current_path[256]="/dev_hdd0";
 static char status_line[72]="READY";
-static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL","PACKAGE CENTER","UPDATES"};
-static const int item_count=8;
+static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","TOOLS","PACKAGE CENTER","UPDATES","PLUGIN MANAGER"};
+static const int item_count=9;
 
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
 static int sort_mode=0, show_details=1, package_valid=-1;
-static int game_count=0;
+static int game_count=0, plugin_count=0;
 static void upper_copy(char *dst,const char *src,int cap);
 static int detail_cached_page=-9, detail_cached_index=-9;
 static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
 static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
 static const char *package_roots[]={"/dev_hdd0/packages","/dev_usb000/packages","/dev_usb001/packages"};
+static const char *plugin_roots[]={"/dev_hdd0/plugins","/dev_usb000/plugins","/dev_usb001/plugins"};
 
 static char detail_title[64]="NO METADATA";
 static char detail_id[32]="UNKNOWN";
@@ -194,6 +195,7 @@ static void scan_apps(void) {
         closedir(d);
     }
 }
+static int has_sprx_extension(const char *name) { size_t n=strlen(name);if(n<5)return 0;char ext[6];upper_copy(ext,name+n-5,sizeof(ext));return !strcmp(ext,".SPRX"); }
 static int has_pkg_extension(const char *name) {
     size_t n=strlen(name); if(n<4)return 0;
     char ext[5]; upper_copy(ext,name+n-4,sizeof(ext)); return !strcmp(ext,".PKG");
@@ -211,6 +213,22 @@ static void scan_packages(void) {
         }
         closedir(d);
     }
+}
+
+static void scan_plugins(void) {
+    entry_count=0;
+    for(unsigned int r=0;r<sizeof(plugin_roots)/sizeof(plugin_roots[0]);r++){
+        DIR*d=opendir(plugin_roots[r]);if(!d)continue;struct dirent*de;
+        while((de=readdir(d))!=NULL){
+            if(is_dot_entry(de->d_name)||!has_sprx_extension(de->d_name))continue;
+            char full[512];int n=snprintf(full,sizeof(full),"%s/%s",plugin_roots[r],de->d_name);
+            if(n<=0||(size_t)n>=sizeof(full))continue;
+            struct stat st;if(stat(full,&st)!=0||!S_ISREG(st.st_mode))continue;
+            add_entry(de->d_name,0,(unsigned long)st.st_size);
+        }
+        closedir(d);
+    }
+    plugin_count=entry_count;
 }
 
 static void sort_entries(void) {
@@ -254,6 +272,17 @@ static void draw_category_icon(int x,int y,int kind,int active) {
     else {rect(x-10,y-10,20,20,color);rect(x-2,y-7,4,14,0x102338);rect(x-7,y-2,14,4,0x102338);}
 }
 
+static void load_settings(void) {
+    FILE*f=fopen("/dev_hdd0/CelestieMan/settings.ini","r");if(!f)return;
+    int t=0,s=0,d=1;
+    if(fscanf(f,"%d %d %d",&t,&s,&d)==3){if(t>=0&&t<=2)theme=t;if(s==0||s==1)sort_mode=s;show_details=d?1:0;}
+    fclose(f);
+}
+static void save_settings(void) {
+    mkdir("/dev_hdd0/CelestieMan",0777);
+    FILE*f=fopen("/dev_hdd0/CelestieMan/settings.ini","w");if(!f)return;
+    fprintf(f,"%d %d %d\n",theme,sort_mode,show_details);fclose(f);
+}
 static void set_status(const char *s){upper_copy(status_line,s,sizeof(status_line));}
 static void open_file_entry(void) {
     if(selected<0||selected>=entry_count)return;
@@ -277,6 +306,7 @@ static void activate_page(void) {
     else if(page==4){set_status("PRESS CROSS TO CHANGE THEME");}
     else if(page==5){set_status("ADVANCED TERMINAL IS NOT ENABLED YET");}
     else if(page==6){scan_packages();selected=0;scroll=0;set_status("LOCAL PKG FILES");}
+    else if(page==8){scan_plugins();selected=0;scroll=0;set_status("INSTALLED SPRX PLUGINS");}
     else if(page==7){set_status("CHECKING GITHUB RELEASES"); update_check(); set_status(update_status());}
 }
 static void draw_list(int x,int y,int max_rows) {
@@ -296,8 +326,8 @@ static void draw(void) {
     const unsigned int panel=theme==0?0x10283a:(theme==1?0x1b3443:0x292b3d);
     const unsigned int cyan=0x62d7ff, muted=0xb0c4d0, white=0xf4f8fc;
     const int active=(page<0?selected:page);
-    const int cat_x[8]={92,248,404,560,716,872,1028,1184};
-    const char *cat_short[8]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PKG","UPDATE"};
+    const int cat_x[9]={70,212,354,496,638,780,922,1064,1206};
+    const char *cat_short[9]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PKG","UPDATE","PLUGINS"};
     rect(0,0,1280,720,bg);
     /* Soft horizontal bands recreate the calm blue XMB background without copying Sony assets. */
     for(int y=0;y<720;y+=4){unsigned int shade=(unsigned int)(y/4);unsigned int base=theme==2?0x1b2232:0x081725;rect(0,y,1280,4,base+(shade%9)*0x000101);}
@@ -355,6 +385,10 @@ static void draw(void) {
                 if(entry_count>0&&selected<entry_count){text_draw(760,382,entries[selected].name,white,1);char size[64];snprintf(size,sizeof(size),"SIZE: %lu BYTES",entries[selected].size);text_draw(760,416,size,muted,1);text_draw(760,454,package_valid<0?"CROSS  REFRESH LIST":(package_valid?"PKG HEADER: VALID":"PKG HEADER: INVALID"),package_valid==0?0xffa080:muted,1);text_draw(760,500,"TRIANGLE  INSPECT SELECTED PKG",white,1);}
                 text_draw(760,536,"INSTALL WITH XMB PACKAGE MANAGER",cyan,1);
             }
+        } else if(page==8){
+            text_draw(82,312,"LOCAL SPRX PLUGINS",white,1);draw_list(92,352,8);
+            if(show_details&&entry_count>0&&selected<entry_count){rect(730,310,460,254,theme==2?0x34364a:0x142f42);text_draw(760,338,"PLUGIN INFORMATION",cyan,1);text_draw(760,382,entries[selected].name,white,2);char size[64];snprintf(size,sizeof(size),"SIZE: %lu BYTES",entries[selected].size);text_draw(760,424,size,muted,1);text_draw(760,486,"READ-ONLY PLUGIN VIEWER",muted,1);}
+            text_draw(760,536,"NO PLUGINS ARE LOADED OR MODIFIED",cyan,1);
         } else if(page==7){
             text_draw(90,330,"INSTALLED VERSION: 0.1.0",muted,1);text_draw(90,374,update_latest_version(),cyan,2);text_draw(90,418,update_status(),white,1);
             text_draw(90,482,update_is_available()?"CROSS  DOWNLOAD AND VERIFY UPDATE":"CROSS  CHECK FOR UPDATES",white,1);
@@ -372,7 +406,7 @@ static void draw(void) {
     }
     rect(48,638,1184,1,0x31546b);
     text_draw(62,660,"UP/DOWN SELECT  CROSS ACTION  SQUARE SORT  TRIANGLE INFO",muted,1);
-    text_draw(62,688,"CIRCLE BACK  L1 HDD  R1 USB  START HOME",muted,1);
+    text_draw(62,688,"CIRCLE BACK  L1 HDD  R1 USB0  L2 USB1  R2 DISC  START HOME",muted,1);
     text_draw(1000,660,status_line,cyan,1);
     text_draw(1000,688,"XMB STYLE  /  CELESTIEMAN",muted,1);
 }
@@ -383,11 +417,11 @@ int main(void) {
     rsx_canvas=(unsigned int*)rsxMemalign(64,cm_width*cm_height*4);if(!rsx_canvas)return 2;
     u32 source_offset=0;if(rsxAddressToOffset(rsx_canvas,&source_offset)!=0){free(host);return 5;}
     canvas=(unsigned int*)malloc(cm_width*cm_height*4);if(!canvas)return 3;
-    int pad_ready=(ioPadInit(7)==0);if(!pad_ready)set_status("CONTROLLER INIT FAILED");sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,exit_callback,NULL);
+    int pad_ready=(ioPadInit(7)==0);load_settings();if(!pad_ready)set_status("CONTROLLER INIT FAILED");sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,exit_callback,NULL);
     while(running){
         sysUtilCheckCallback();if(pad_ready)ioPadGetInfo(&pads);
         for(int i=0;i<MAX_PADS;i++)if(pad_ready&&pads.status[i]&&ioPadGetData(i,&data)==0){
-            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START|data.BTN_SQUARE|data.BTN_TRIANGLE|data.BTN_L1|data.BTN_R1;
+            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START|data.BTN_SQUARE|data.BTN_TRIANGLE|data.BTN_L1|data.BTN_R1|data.BTN_L2|data.BTN_R2;
             u32 pressed=now&~previous;previous=now;
             if(page==-1){
                 if(pressed&data.BTN_LEFT){if(selected>0)selected--;}
@@ -397,29 +431,32 @@ int main(void) {
                 }
             } else {
                 if(pressed&data.BTN_UP){if(selected>0)selected--;}
-                if(pressed&data.BTN_DOWN){int limit=(page==0||page==1||page==2||page==6)?entry_count:0;if(selected<limit-1)selected++;}
+                if(pressed&data.BTN_DOWN){int limit=(page==0||page==1||page==2||page==6||page==8)?entry_count:0;if(selected<limit-1)selected++;}
                 if(pressed&data.BTN_LEFT||pressed&data.BTN_CIRCLE){
                     if(page==2&&(pressed&data.BTN_CIRCLE)&&strcmp(current_path,"/dev_hdd0")!=0)parent_directory();
                     else {page=-1;selected=0;set_status("CATEGORY MENU");}
                 }
                 if(pressed&data.BTN_SQUARE){
-                    if(page==0||page==1||page==2||page==6){
-                        sort_mode^=1;sort_entries();selected=0;package_valid=-1;
+                    if(page==0||page==1||page==2||page==6||page==8){
+                        sort_mode^=1;sort_entries();selected=0;package_valid=-1;save_settings();
                         set_status(sort_mode?"SORTED Z TO A":"SORTED A TO Z");
                     } else if(page==5){scan_packages();selected=0;set_status("PACKAGE LIST REFRESHED");}
                 }
                 if(pressed&data.BTN_TRIANGLE){
                     if(page==6){if(validate_selected_package())set_status("PKG HEADER VALID");else set_status("PKG HEADER INVALID OR UNREADABLE");}
-                    else if(page==4||page==0||page==1||page==2){show_details^=1;set_status(show_details?"DETAIL PANELS SHOWN":"DETAIL PANELS HIDDEN");}
+                    else if(page==4||page==0||page==1||page==2||page==8){show_details^=1;save_settings();set_status(show_details?"DETAIL PANELS SHOWN":"DETAIL PANELS HIDDEN");}
                     else if(page==5){update_check();set_status(update_status());}
                 }
                 if(page==2&&(pressed&data.BTN_L1)){strcpy(current_path,"/dev_hdd0");scan_directory(current_path,0);selected=0;set_status("HDD0 ROOT");}
                 if(page==2&&(pressed&data.BTN_R1)){strcpy(current_path,"/dev_usb000");scan_directory(current_path,0);selected=0;set_status("USB000 ROOT");}
+                if(page==2&&(pressed&data.BTN_L2)){strcpy(current_path,"/dev_usb001");scan_directory(current_path,0);selected=0;set_status("USB001 ROOT");}
+                if(page==2&&(pressed&data.BTN_R2)){strcpy(current_path,"/dev_bdvd");scan_directory(current_path,0);selected=0;set_status("DISC ROOT");}
                 if(pressed&data.BTN_CROSS){
                     if(page==0){scan_game_roots();selected=0;detail_cached_page=-9;set_status("GAME LIST REFRESHED");}
                     else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
                     else if(page==2){if(entry_count>0)open_file_entry();}
-                    else if(page==6){scan_packages();selected=0;set_status("PKG LIST REFRESHED");}
+                    else if(page==6){scan_packages();selected=0;package_valid=-1;set_status("PKG LIST REFRESHED");}
+                    else if(page==8){scan_plugins();selected=0;set_status("PLUGIN LIST REFRESHED");}
                     else if(page==7){
                         if(update_is_available()){
                             set_status("DOWNLOADING UPDATE PKG");
@@ -427,7 +464,7 @@ int main(void) {
                             else set_status(update_status());
                         } else {set_status("CHECKING GITHUB RELEASES");update_check();set_status(update_status());}
                     }
-                    else if(page==4){theme=(theme+1)%3;set_status(theme==0?"MIDNIGHT BLUE":(theme==1?"SLATE THEME":"PURPLE NIGHT"));}
+                    else if(page==4){theme=(theme+1)%3;save_settings();set_status(theme==0?"MIDNIGHT BLUE":(theme==1?"SLATE THEME":"PURPLE NIGHT"));}
                     else if(page==5){scan_game_roots();int games=game_count;scan_apps();int apps=entry_count;scan_packages();char summary[72];snprintf(summary,sizeof(summary),"SCANNED: %d GAMES / %d APPS / %d PKGS",games,apps,entry_count);set_status(summary);}
                     else if(page==3){set_status("STATUS VIEW - NO SYSTEM CHANGES");}
                 }
