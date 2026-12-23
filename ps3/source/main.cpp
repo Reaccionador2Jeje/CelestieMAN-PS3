@@ -26,6 +26,67 @@ struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
 static int game_count=0;
+static char detail_title[64]="NO METADATA";
+static char detail_id[32]="UNKNOWN";
+static char detail_version[24]="UNKNOWN";
+static int detail_valid=0;
+static unsigned short read_le16(const unsigned char *p){return (unsigned short)(p[0]|(p[1]<<8));}
+static unsigned int read_le32(const unsigned char *p){return (unsigned int)p[0]|((unsigned int)p[1]<<8)|((unsigned int)p[2]<<16)|((unsigned int)p[3]<<24);}
+static int parse_sfo(const char *path) {
+    unsigned char data[65536];
+    FILE *fp=fopen(path,"rb"); if(!fp)return 0;
+    size_t n=fread(data,1,sizeof(data),fp); fclose(fp);
+    if(n<20||data[0]!=0x00||data[1]!=0x50||data[2]!=0x53||data[3]!=0x46)return 0;
+    unsigned int key_off=read_le32(data+8), value_off=read_le32(data+12), count=read_le32(data+16);
+    if(count>512||key_off>=n||value_off>=n||20+count*16>n)return 0;
+    detail_title[0]=0; detail_id[0]=0; detail_version[0]=0;
+    for(unsigned int i=0;i<count;i++){
+        const unsigned char *e=data+20+i*16;
+        unsigned int ko=read_le16(e), fmt=read_le16(e+2), len=read_le32(e+4), vo=read_le32(e+12);
+        if(key_off+ko>=n||value_off+vo>=n||len>n-(value_off+vo))continue;
+        const char *key=(const char *)(data+key_off+ko);
+        const char *val=(const char *)(data+value_off+vo);
+        char out[64]; unsigned int j=0;
+        while(j<len&&j<sizeof(out)-1&&val[j]){out[j]=val[j];j++;} out[j]=0;
+        if(fmt==0x0204){
+            if(!strcmp(key,"TITLE"))upper_copy(detail_title,out,sizeof(detail_title));
+            else if(!strcmp(key,"TITLE_ID"))upper_copy(detail_id,out,sizeof(detail_id));
+            else if(!strcmp(key,"APP_VER")||!strcmp(key,"VERSION"))upper_copy(detail_version,out,sizeof(detail_version));
+        }
+    }
+    if(!detail_title[0])strcpy(detail_title,"UNTITLED");
+    if(!detail_id[0])strcpy(detail_id,"UNKNOWN");
+    if(!detail_version[0])strcpy(detail_version,"UNKNOWN");
+    return 1;
+}
+static int resolve_child_path(const char *parent,const char *wanted,char *out,unsigned int cap) {
+    DIR *d=opendir(parent); if(!d)return 0;
+    struct dirent *de; int found=0;
+    while((de=readdir(d))!=NULL){
+        char u[96];upper_copy(u,de->d_name,sizeof(u));
+        if(!strcmp(u,wanted)){
+            snprintf(out,cap,"%s/%s",parent,de->d_name);found=1;break;
+        }
+    }
+    closedir(d);return found;
+}
+static void load_selected_metadata(void) {
+    detail_valid=0;strcpy(detail_title,"NO METADATA");strcpy(detail_id,"UNKNOWN");strcpy(detail_version,"UNKNOWN");
+    if(selected<0||selected>=entry_count)return;
+    const char **roots=(page==0)?game_roots:app_roots;
+    unsigned int count=(page==0)?sizeof(game_roots)/sizeof(game_roots[0]):sizeof(app_roots)/sizeof(app_roots[0]);
+    for(unsigned int r=0;r<count;r++){
+        char folder[512],sfo[640];
+        if(!resolve_child_path(roots[r],entries[selected].name,folder,sizeof(folder)))continue;
+        if(page==0){
+            snprintf(sfo,sizeof(sfo),"%s/PS3_GAME/PARAM.SFO",folder);
+            if(parse_sfo(sfo)){detail_valid=1;return;}
+        }
+        snprintf(sfo,sizeof(sfo),"%s/PARAM.SFO",folder);
+        if(parse_sfo(sfo)){detail_valid=1;return;}
+    }
+}
+
 static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd/PS3_GAME"};
 static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
 
@@ -174,7 +235,7 @@ static void draw(void) {
         text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==1){
         text_draw(280,116,"APPLICATIONS",0xffffff,2);text_draw(280,153,"GAMEOS APPLICATION FOLDERS",0x70d8f5,1);
-        draw_list(280,185,7);text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
+        draw_list(280,185,7);load_selected_metadata();\n        text_draw(280,420,detail_title,0x70d8f5,1);text_draw(280,442,detail_id,0xd2e4ec,1);text_draw(280,464,detail_version,0xd2e4ec,1);\n        text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==2){
         text_draw(280,116,"FILE MANAGER",0xffffff,2);text_draw(280,153,current_path,0x70d8f5,1);
         draw_list(280,185,7);text_draw(280,cm_height-48,"UP/DOWN: SELECT  CROSS: OPEN  CIRCLE: BACK",0x9db9c7,1);
