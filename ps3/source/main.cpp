@@ -292,14 +292,14 @@ static void draw(void) {
 int main(void) {
     padInfo pads; padData data; u32 previous=0;
     void *host=memalign(1024*1024,CELESTIE_HOST_SIZE);if(!host)return 1;
-    cm_screen_init(host,CELESTIE_HOST_SIZE);
+    if(cm_screen_init(host,CELESTIE_HOST_SIZE)!=0){free(host);return 4;}
     rsx_canvas=(unsigned int*)rsxMemalign(64,cm_width*cm_height*4);if(!rsx_canvas)return 2;
-    u32 source_offset=0;rsxAddressToOffset(rsx_canvas,&source_offset);
+    u32 source_offset=0;if(rsxAddressToOffset(rsx_canvas,&source_offset)!=0){free(host);return 5;}
     canvas=(unsigned int*)malloc(cm_width*cm_height*4);if(!canvas)return 3;
-    ioPadInit(7);sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,exit_callback,NULL);
+    int pad_ready=(ioPadInit(7)==0);if(!pad_ready)set_status("CONTROLLER INIT FAILED");sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0,exit_callback,NULL);
     while(running){
-        sysUtilCheckCallback();ioPadGetInfo(&pads);
-        for(int i=0;i<MAX_PADS;i++)if(pads.status[i]&&ioPadGetData(i,&data)==0){
+        sysUtilCheckCallback();if(pad_ready)ioPadGetInfo(&pads);
+        for(int i=0;i<MAX_PADS;i++)if(pad_ready&&pads.status[i]&&ioPadGetData(i,&data)==0){
             u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START;
             u32 pressed=now&~previous;previous=now;
             if(page==-1){
