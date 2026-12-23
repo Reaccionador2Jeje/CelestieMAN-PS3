@@ -234,11 +234,14 @@ static void draw(void) {
     if(page==0){
         text_draw(280,116,"GAME CENTER",0xffffff,2); text_draw(280,153,"LOCAL GAME DIRECTORIES",0x70d8f5,1);
         char count[40];snprintf(count,sizeof(count),"FOLDERS FOUND: %d",game_count);text_draw(280,177,count,0xd2e4ec,1);
-        draw_list(280,207,6);
+        draw_list(280,207,6);load_selected_metadata();
+        text_draw(280,420,detail_title,0x70d8f5,1);text_draw(280,442,detail_id,0xd2e4ec,1);text_draw(280,464,detail_version,0xd2e4ec,1);
         text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==1){
         text_draw(280,116,"APPLICATIONS",0xffffff,2);text_draw(280,153,"GAMEOS APPLICATION FOLDERS",0x70d8f5,1);
-        draw_list(280,185,7);load_selected_metadata();\n        text_draw(280,420,detail_title,0x70d8f5,1);text_draw(280,442,detail_id,0xd2e4ec,1);text_draw(280,464,detail_version,0xd2e4ec,1);\n        text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
+        draw_list(280,185,7);load_selected_metadata();
+        text_draw(280,420,detail_title,0x70d8f5,1);text_draw(280,442,detail_id,0xd2e4ec,1);text_draw(280,464,detail_version,0xd2e4ec,1);
+        text_draw(280,cm_height-48,"CIRCLE: MENU  CROSS: RESCAN",0x9db9c7,1);
     } else if(page==2){
         text_draw(280,116,"FILE MANAGER",0xffffff,2);text_draw(280,153,current_path,0x70d8f5,1);
         draw_list(280,185,7);text_draw(280,cm_height-48,"UP/DOWN: SELECT  CROSS: OPEN  CIRCLE: BACK",0x9db9c7,1);
