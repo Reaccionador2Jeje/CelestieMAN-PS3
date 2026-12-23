@@ -62,6 +62,9 @@ jobs:
         run: |
           set -euo pipefail
           make -C ps3 clean
+          sudo apt-get install -y python3-pil
+          python3 ps3/assets/create_icon.py ps3/build/ICON0.PNG
+          file ps3/build/ICON0.PNG
           make ps3
 
       - name: Build installable PKG
