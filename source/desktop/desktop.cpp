@@ -61,7 +61,7 @@ bool stat_entry(const std::string& path, bool& directory, unsigned long long& si
 } // namespace
 
 DesktopModel::DesktopModel(const AppConfig& config)
-    : config_(config), runtime_(config.home), favorites_file_(path_join(config.home,"favorites.txt")), favorites_loaded_(false), game_selected_(0), file_directory_("/"),
+    : config_(config), runtime_(config.home), favorites_file_(path_join(config.home,"favorites.txt")), favorites_loaded_(false), game_selected_(0), game_filter_(GameFilter::All), game_sort_(GameSort::Name), game_details_visible_(false), file_directory_("/"),
       selected_(0), active_(DesktopApp::Desktop), initialized_(false), running_(true) {}
 
 bool DesktopModel::initialize(std::string* error) {
@@ -121,8 +121,9 @@ void DesktopModel::refresh_games() {
     }
     load_favorites();
     rebuild_favorite_flags();
-    if (game_selected_ >= game_library_.entries().size())
-        game_selected_ = game_library_.entries().empty() ? 0 : game_library_.entries().size()-1;
+    rebuild_visible_games();
+    if (game_selected_ >= visible_games_.size())
+        game_selected_ = visible_games_.empty() ? 0 : visible_games_.size()-1;
     status_ = std::to_string(game_library_.entries().size()) + " elementos detectados";
 }
 
@@ -158,6 +159,32 @@ void DesktopModel::rebuild_favorite_flags() {
     const std::vector<LibraryEntry>& entries=game_library_.entries();
     for (std::size_t i=0;i<entries.size();++i)
         favorites_.push_back(favorite_keys_.find(favorite_key(entries[i])) != favorite_keys_.end());
+}
+
+void DesktopModel::rebuild_visible_games() {
+    visible_games_.clear();
+    const std::vector<LibraryEntry>& entries=game_library_.entries();
+    for (std::size_t i=0;i<entries.size();++i) {
+        const std::string category=entries[i].category;
+        bool include=true;
+        switch(game_filter_) {
+            case GameFilter::All: break;
+            case GameFilter::Favorites: include=i< favorites_.size() && favorites_[i]; break;
+            case GameFilter::Homebrew: include=category=="homebrew" || category=="game"; break;
+            case GameFilter::Tools: include=category=="tool" || category=="utility"; break;
+            case GameFilter::Emulators: include=category=="emulator"; break;
+        }
+        if(include) visible_games_.push_back(i);
+    }
+    std::sort(visible_games_.begin(),visible_games_.end(),[&](std::size_t a,std::size_t b) {
+        const LibraryEntry& left=entries[a]; const LibraryEntry& right=entries[b];
+        if(game_sort_==GameSort::Category && left.category!=right.category)
+            return left.category<right.category;
+        if(game_sort_==GameSort::TitleId && left.title_id!=right.title_id)
+            return left.title_id<right.title_id;
+        if(left.name!=right.name) return left.name<right.name;
+        return left.title_id<right.title_id;
+    });
 }
 
 void DesktopModel::refresh_files() {
@@ -272,7 +299,7 @@ void DesktopModel::handle(DesktopAction action) {
     const std::size_t count = active_ == DesktopApp::Desktop ? 5 :
         (active_ == DesktopApp::Applications ? 4 :
         (active_ == DesktopApp::Files ? files_.size() :
-        (active_ == DesktopApp::GameCenter ? game_library_.entries().size() : 0)));
+        (active_ == DesktopApp::GameCenter ? visible_games_.size() : 0)));
     if (active_ == DesktopApp::GameCenter) {
         if (action == DesktopAction::Up && game_selected_ > 0) --game_selected_;
         if (action == DesktopAction::Down && game_selected_+1 < count) ++game_selected_;
@@ -298,6 +325,10 @@ const std::vector<DesktopWindow>& DesktopModel::windows() const { return windows
 const std::vector<DesktopEntry>& DesktopModel::files() const { return files_; }
 const std::vector<LibraryEntry>& DesktopModel::games() const { return game_library_.entries(); }
 const std::vector<bool>& DesktopModel::favorites() const { return favorites_; }
+const std::vector<std::size_t>& DesktopModel::visible_games() const { return visible_games_; }
+GameFilter DesktopModel::game_filter() const { return game_filter_; }
+GameSort DesktopModel::game_sort() const { return game_sort_; }
+bool DesktopModel::game_details_visible() const { return game_details_visible_; }
 std::size_t DesktopModel::game_selection() const { return game_selected_; }
 const std::string& DesktopModel::current_directory() const { return file_directory_; }
 const std::string& DesktopModel::terminal_output() const { return terminal_output_; }
@@ -409,6 +440,10 @@ int DesktopApplication::run() {
         else if(input=="f") model_.handle(DesktopAction::OpenFiles);
         else if(input=="y") model_.handle(DesktopAction::OpenSystem);
         else if(input=="r") model_.handle(DesktopAction::Refresh);
+        else if(input=="c") model_.handle(DesktopAction::CycleGameFilter);
+        else if(input=="o") model_.handle(DesktopAction::CycleGameSort);
+        else if(input=="i") model_.handle(DesktopAction::ToggleGameDetails);
+        else if(input=="*") model_.handle(DesktopAction::ToggleFavorite);
         else if(input=="q") model_.stop();
         else if(input.compare(0,2,": ")==0) {
             RuntimeResult result;
