@@ -75,7 +75,6 @@ static void draw(void) {
     text_draw(280,261,"START: RETURN TO XMB",0xd2e4ec,1);
     rect(18,cm_height-24,cm_width-36,1,0x2d5268);
     text_draw(28,cm_height-18,"CELESTIEMAN MOD  |  NATIVE GAMEOS DESKTOP",0x9db9c7,1);
-    rsxSetTransferData(cm_context,GCM_TRANSFER_LOCAL_TO_LOCAL,cm_offsets[cm_fb],cm_pitch,0,cm_width*4,cm_width*4,cm_height);
 }
 int main(void) {
     padInfo pads; padData data;
@@ -84,7 +83,6 @@ int main(void) {
     cm_screen_init(host,CELESTIE_HOST_SIZE);
     rsx_canvas=(unsigned int*)rsxMemalign(64,cm_width*cm_height*4);
     if(!rsx_canvas)return 2;
-    rsxAddressToOffset(rsx_canvas,(u32*)&(u32){0});
     /* The transfer source is an RSX-local allocation; resolve its offset once. */
     u32 source_offset=0;
     rsxAddressToOffset(rsx_canvas,&source_offset);
@@ -103,6 +101,7 @@ int main(void) {
             if(data.BTN_START)running=0;
         }
         draw();
+        memcpy(rsx_canvas,canvas,cm_width*cm_height*4);
         rsxSetTransferData(cm_context,GCM_TRANSFER_LOCAL_TO_LOCAL,cm_offsets[cm_fb],cm_pitch,source_offset,cm_width*4,cm_width*4,cm_height);
         cm_screen_flip();
         usleep(16000);
