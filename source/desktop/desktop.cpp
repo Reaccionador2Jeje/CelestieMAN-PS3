@@ -5,6 +5,8 @@
 #include <sys/stat.h>
 #include <algorithm>
 #include <iostream>
+#include <fstream>
+#include <cstdio>
 
 namespace celestie {
 namespace {
@@ -27,6 +29,9 @@ std::string parent_path(const std::string& path) {
     const std::string::size_type p = path.find_last_of('/');
     if (p == std::string::npos || p == 0) return "/";
     return path.substr(0,p);
+}
+std::string favorite_key(const LibraryEntry& entry) {
+    return !entry.title_id.empty() ? "id:" + entry.title_id : "dir:" + entry.directory;
 }
 std::string base_name(const std::string& path) {
     if (path == "/") return "/";
@@ -56,7 +61,7 @@ bool stat_entry(const std::string& path, bool& directory, unsigned long long& si
 } // namespace
 
 DesktopModel::DesktopModel(const AppConfig& config)
-    : config_(config), runtime_(config.home), game_selected_(0), file_directory_("/"),
+    : config_(config), runtime_(config.home), favorites_file_(path_join(config.home,"favorites.txt")), favorites_loaded_(false), game_selected_(0), file_directory_("/"),
       selected_(0), active_(DesktopApp::Desktop), initialized_(false), running_(true) {}
 
 bool DesktopModel::initialize(std::string* error) {
@@ -114,11 +119,45 @@ void DesktopModel::refresh_games() {
         status_ = "Game Center: " + error;
         return;
     }
-    if (favorites_.size() < game_library_.entries().size())
-        favorites_.resize(game_library_.entries().size(), false);
+    load_favorites();
+    rebuild_favorite_flags();
     if (game_selected_ >= game_library_.entries().size())
         game_selected_ = game_library_.entries().empty() ? 0 : game_library_.entries().size()-1;
     status_ = std::to_string(game_library_.entries().size()) + " elementos detectados";
+}
+
+void DesktopModel::load_favorites() {
+    if (favorites_loaded_) return;
+    favorites_loaded_ = true;
+    std::ifstream input(favorites_file_.c_str());
+    std::string key;
+    while (std::getline(input,key)) {
+        if (!key.empty() && key.size() < 1024) favorite_keys_.insert(key);
+    }
+}
+
+bool DesktopModel::save_favorites() const {
+    const std::string temporary = favorites_file_ + ".tmp";
+    {
+        std::ofstream output(temporary.c_str(),std::ios::out|std::ios::trunc);
+        if (!output) return false;
+        for (std::set<std::string>::const_iterator it=favorite_keys_.begin();it!=favorite_keys_.end();++it)
+            output << *it << "\n";
+        output.flush();
+        if (!output) { std::remove(temporary.c_str()); return false; }
+    }
+    if (std::rename(temporary.c_str(),favorites_file_.c_str()) != 0) {
+        std::remove(temporary.c_str());
+        return false;
+    }
+    return true;
+}
+
+void DesktopModel::rebuild_favorite_flags() {
+    favorites_.clear();
+    const std::vector<LibraryEntry>& entries=game_library_.entries();
+    for (std::size_t i=0;i<entries.size();++i)
+        favorites_.push_back(favorite_keys_.find(favorite_key(entries[i])) != favorite_keys_.end());
 }
 
 void DesktopModel::refresh_files() {
@@ -205,8 +244,12 @@ void DesktopModel::handle(DesktopAction action) {
     if (action == DesktopAction::OpenGames) { open(DesktopApp::GameCenter); return; }
     if (action == DesktopAction::OpenApplications) { open(DesktopApp::Applications); return; }
     if (action == DesktopAction::ToggleFavorite && active_ == DesktopApp::GameCenter && game_selected_ < favorites_.size()) {
-        favorites_[game_selected_] = !favorites_[game_selected_];
-        status_ = favorites_[game_selected_] ? "Agregado a favoritos" : "Quitado de favoritos";
+        const std::string key=favorite_key(game_library_.entries()[game_selected_]);
+        if (favorite_keys_.find(key) == favorite_keys_.end()) favorite_keys_.insert(key);
+        else favorite_keys_.erase(key);
+        rebuild_favorite_flags();
+        if (!save_favorites()) status_ = "No se pudieron guardar los favoritos";
+        else status_ = favorites_[game_selected_] ? "Agregado a favoritos" : "Quitado de favoritos";
         return;
     }
     if (action == DesktopAction::Close || action == DesktopAction::Back) {
