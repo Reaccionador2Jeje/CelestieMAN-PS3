@@ -82,3 +82,16 @@ The release workflow is in `.github/workflows/release.yml`.
 - The release currently attaches a Linux x86_64 development archive and its SHA-256 checksum.
 
 The Linux archive is not a PS3 installer. A PS3 PKG will only be attached after the native PSL1GHT application, console-specific adapters and a verified PKG build target exist. The workflow deliberately does not manufacture a placeholder PKG.
+
+
+## Checking for updates
+
+The development archive includes `check-updates.sh`. On Linux, run it from the extracted archive:
+
+```sh
+./check-updates.sh 0.1.0
+```
+
+Replace `0.1.0` with the installed release version. The checker queries the GitHub latest-release endpoint, compares semantic versions, downloads the matching Linux development archive and SHA-256 file, and verifies the checksum before listing the archive contents. It does not overwrite running or installed files.
+
+This is currently a Linux host updater/checker only. PS3 in-app update checks and PKG patch installation require the native PS3 HTTPS/download implementation and signed/verified PS3 PKG releases; those are not claimed to work yet.
