@@ -138,7 +138,7 @@ static const unsigned char *glyph(char c) {
 static void text_draw(int x,int y,const char *s,unsigned int color,int scale) {
     x=(int)((long long)x*cm_width/1280); y=(int)((long long)y*cm_height/720);
     int sx=(int)((long long)scale*cm_width/1280); int sy=(int)((long long)scale*cm_height/720);
-    scale=sx<sy?sx:sy; if(scale<1)scale=1;
+    scale=sx<sy?sx:sy; if(scale<2)scale=2;
     while(*s){const unsigned char *g=glyph(*s++);for(int row=0;row<7;row++)for(int col=0;col<5;col++)if(g[row]&(1<<(4-col)))rect(x+col*scale,y+row*scale,scale,scale,color);x+=6*scale;}
 }
 static void upper_copy(char *dst,const char *src,int cap) {
@@ -371,8 +371,9 @@ static void draw(void) {
         }
     }
     rect(48,638,1184,1,0x31546b);
-    text_draw(62,660,"UP/DOWN SELECT   CROSS ACTION   CIRCLE BACK   START HOME",muted,1);
-    text_draw(62,688,status_line,cyan,1);
+    text_draw(62,660,"UP/DOWN SELECT  CROSS ACTION  SQUARE SORT  TRIANGLE INFO",muted,1);
+    text_draw(62,688,"CIRCLE BACK  L1 HDD  R1 USB  START HOME",muted,1);
+    text_draw(1000,660,status_line,cyan,1);
     text_draw(1000,688,"XMB STYLE  /  CELESTIEMAN",muted,1);
 }
 int main(void) {
@@ -386,7 +387,7 @@ int main(void) {
     while(running){
         sysUtilCheckCallback();if(pad_ready)ioPadGetInfo(&pads);
         for(int i=0;i<MAX_PADS;i++)if(pad_ready&&pads.status[i]&&ioPadGetData(i,&data)==0){
-            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START|data.BTN_SQUARE|data.BTN_TRIANGLE;
+            u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START|data.BTN_SQUARE|data.BTN_TRIANGLE|data.BTN_L1|data.BTN_R1;
             u32 pressed=now&~previous;previous=now;
             if(page==-1){
                 if(pressed&data.BTN_LEFT){if(selected>0)selected--;}
@@ -401,6 +402,19 @@ int main(void) {
                     if(page==2&&(pressed&data.BTN_CIRCLE)&&strcmp(current_path,"/dev_hdd0")!=0)parent_directory();
                     else {page=-1;selected=0;set_status("CATEGORY MENU");}
                 }
+                if(pressed&data.BTN_SQUARE){
+                    if(page==0||page==1||page==2||page==6){
+                        sort_mode^=1;sort_entries();selected=0;package_valid=-1;
+                        set_status(sort_mode?"SORTED Z TO A":"SORTED A TO Z");
+                    } else if(page==5){scan_packages();selected=0;set_status("PACKAGE LIST REFRESHED");}
+                }
+                if(pressed&data.BTN_TRIANGLE){
+                    if(page==6){if(validate_selected_package())set_status("PKG HEADER VALID");else set_status("PKG HEADER INVALID OR UNREADABLE");}
+                    else if(page==4||page==0||page==1||page==2){show_details^=1;set_status(show_details?"DETAIL PANELS SHOWN":"DETAIL PANELS HIDDEN");}
+                    else if(page==5){update_check();set_status(update_status());}
+                }
+                if(page==2&&(pressed&data.BTN_L1)){strcpy(current_path,"/dev_hdd0");scan_directory(current_path,0);selected=0;set_status("HDD0 ROOT");}
+                if(page==2&&(pressed&data.BTN_R1)){strcpy(current_path,"/dev_usb000");scan_directory(current_path,0);selected=0;set_status("USB000 ROOT");}
                 if(pressed&data.BTN_CROSS){
                     if(page==0){scan_game_roots();selected=0;detail_cached_page=-9;set_status("GAME LIST REFRESHED");}
                     else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
