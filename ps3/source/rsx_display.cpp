@@ -54,7 +54,8 @@ void cm_screen_flip(void) {
     gcmSetFlip(cm_context,cm_fb);
     rsxFlushBuffer(cm_context);
     gcmSetWaitFlip(cm_context);
-    while(gcmGetFlipStatus()==0) usleep(200);
+    /* GCM reports 1 while the flip is pending and 0 after it completes. */
+    while(gcmGetFlipStatus()!=0) usleep(200);
     gcmResetFlipStatus();
     cm_fb^=1;
 }
