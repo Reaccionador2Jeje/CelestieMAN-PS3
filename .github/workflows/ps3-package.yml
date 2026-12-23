@@ -25,7 +25,7 @@ jobs:
           else
             VERSION="0.1.0-dev.${GITHUB_RUN_NUMBER}"
           fi
-          printf '#pragma once\\n#define CELESTI_VERSION "%s"\\n' "$VERSION" > ps3/include/version.h
+          printf '#pragma once\n#define CELESTI_VERSION "%s"\n' "$VERSION" > ps3/include/version.h
           echo "Building CelestieMAN version $VERSION"
 
       - name: Install SDK build dependencies
