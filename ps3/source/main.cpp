@@ -79,6 +79,7 @@ static int resolve_child_path(const char *parent,const char *wanted,char *out,un
     }
     closedir(d);return found;
 }
+static int has_iso_extension(const char *n);
 static void load_selected_metadata(void) {
     if(detail_cached_page==page&&detail_cached_index==selected)return;
     detail_cached_page=page; detail_cached_index=selected;
@@ -397,7 +398,7 @@ static void draw(void) {
             if(show_details&&entry_count>0&&selected<entry_count){rect(730,310,460,254,theme==2?0x34364a:0x142f42);text_draw(760,338,"PLUGIN INFORMATION",cyan,1);text_draw(760,382,entries[selected].name,white,2);char size[64];snprintf(size,sizeof(size),"SIZE: %lu BYTES",entries[selected].size);text_draw(760,424,size,muted,1);text_draw(760,486,"READ-ONLY PLUGIN VIEWER",muted,1);}
             text_draw(760,536,"NO PLUGINS ARE LOADED OR MODIFIED",cyan,1);
         } else if(page==7){
-            text_draw(90,330,"INSTALLED VERSION: 0.1.0",muted,1);text_draw(90,374,update_latest_version(),cyan,2);text_draw(90,418,update_status(),white,1);
+            char installed[64];snprintf(installed,sizeof(installed),"INSTALLED VERSION: %s",update_installed_version());text_draw(90,330,installed,muted,1);text_draw(90,374,update_latest_version(),cyan,2);text_draw(90,418,update_status(),white,1);
             text_draw(90,482,update_is_available()?"CROSS  DOWNLOAD AND VERIFY UPDATE":"CROSS  CHECK FOR UPDATES",white,1);
             text_draw(90,526,"VERIFIED PKG IS SAVED IN /DEV_HDD0/PACKAGES",muted,1);
         } else if(page==3){
