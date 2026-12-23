@@ -32,6 +32,22 @@ int main() {
     if(desktop.favorites().empty() || !desktop.favorites()[0]) ++failures;
     desktop.handle(celestie::DesktopAction::Confirm);
     if(desktop.status().find("adaptador PS3")==std::string::npos) ++failures;
+    {
+        celestie::DesktopModel reopened(config);
+        if(!reopened.initialize(&error)) ++failures;
+        reopened.handle(celestie::DesktopAction::OpenGames);
+        if(reopened.favorites().size()!=1 || !reopened.favorites()[0]) ++failures;
+        reopened.handle(celestie::DesktopAction::ToggleFavorite);
+        if(!reopened.favorites().empty() && reopened.favorites()[0]) ++failures;
+        reopened.stop();
+    }
+    {
+        celestie::DesktopModel reopened_again(config);
+        if(!reopened_again.initialize(&error)) ++failures;
+        reopened_again.handle(celestie::DesktopAction::OpenGames);
+        if(!reopened_again.favorites().empty() && reopened_again.favorites()[0]) ++failures;
+        reopened_again.stop();
+    }
     desktop.handle(celestie::DesktopAction::OpenFiles);
     bool found_home=false;
     for(std::size_t i=0;i<desktop.files().size();++i)
