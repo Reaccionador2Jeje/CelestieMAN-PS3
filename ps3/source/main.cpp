@@ -27,7 +27,7 @@ struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
 static int sort_mode=0, show_details=1, package_valid=-1;
-static int game_count=0, plugin_count=0;
+static int game_count=0, app_count=0, package_count=0, plugin_count=0;
 static void upper_copy(char *dst,const char *src,int cap);
 static int detail_cached_page=-9, detail_cached_index=-9;
 static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_hdd0/GAMEZ","/dev_hdd0/PS3ISO","/dev_usb000/GAMES","/dev_usb000/GAMEZ","/dev_usb000/PS3ISO","/dev_usb001/GAMES","/dev_usb001/GAMEZ","/dev_usb001/PS3ISO","/dev_bdvd"};
@@ -147,6 +147,7 @@ static void upper_copy(char *dst,const char *src,int cap) {
     int i=0; for(;src[i]&&i<cap-1;i++){char c=src[i];dst[i]=(c>='a'&&c<='z')?c-32:c;} dst[i]=0;
 }
 static int is_dot_entry(const char *n){return !strcmp(n,".")||!strcmp(n,"..");}
+static int has_iso_extension(const char *n);
 static int has_iso_extension(const char *n){size_t z=strlen(n);if(z<4)return 0;char ext[5];upper_copy(ext,n+z-4,sizeof(ext));return !strcmp(ext,".ISO");}
 static void add_entry(const char *name,int isdir,unsigned long size) {
     if(entry_count>=64)return;
@@ -197,6 +198,7 @@ static void scan_apps(void) {
         }
         closedir(d);
     }
+    app_count=entry_count;
 }
 static int has_sprx_extension(const char *name) { size_t n=strlen(name);if(n<5)return 0;char ext[6];upper_copy(ext,name+n-5,sizeof(ext));return !strcmp(ext,".SPRX"); }
 static int has_pkg_extension(const char *name) {
@@ -216,6 +218,7 @@ static void scan_packages(void) {
         }
         closedir(d);
     }
+    package_count=entry_count;
 }
 
 static void scan_plugins(void) {
@@ -353,7 +356,8 @@ static void draw(void) {
         text_draw(92,365,"Choose a section above to manage games, homebrew and files.",muted,1);
         text_draw(92,414,"GAME LIBRARY",cyan,1);
         char line[96];snprintf(line,sizeof(line),"GAMES FOUND: %d",game_count);text_draw(92,448,line,white,1);
-        snprintf(line,sizeof(line),"INSTALLED APPS: %d",entry_count);text_draw(92,480,line,muted,1);
+        snprintf(line,sizeof(line),"INSTALLED APPS: %d",app_count);text_draw(92,480,line,muted,1);
+        snprintf(line,sizeof(line),"PKG FILES: %d",package_count);text_draw(92,512,line,muted,1);
         text_draw(690,414,"QUICK ACCESS",cyan,1);
         text_draw(690,448,"GAME CENTER       Browse local game folders",white,1);
         text_draw(690,480,"PACKAGE CENTER    Inspect local PKG files",white,1);
@@ -441,7 +445,7 @@ int main(void) {
                 }
                 if(pressed&data.BTN_SQUARE){
                     if(page==0||page==1||page==2||page==6||page==8){
-                        sort_mode^=1;sort_entries();selected=0;package_valid=-1;save_settings();
+                        sort_mode^=1;sort_entries();selected=0;package_valid=-1;detail_cached_page=-9;save_settings();
                         set_status(sort_mode?"SORTED Z TO A":"SORTED A TO Z");
                     } else if(page==5){scan_packages();selected=0;set_status("PACKAGE LIST REFRESHED");}
                 }
@@ -458,8 +462,8 @@ int main(void) {
                     if(page==0){scan_game_roots();selected=0;detail_cached_page=-9;set_status("GAME LIST REFRESHED");}
                     else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
                     else if(page==2){if(entry_count>0)open_file_entry();}
-                    else if(page==6){scan_packages();selected=0;package_valid=-1;set_status("PKG LIST REFRESHED");}
-                    else if(page==8){scan_plugins();selected=0;set_status("PLUGIN LIST REFRESHED");}
+                    else if(page==6){scan_packages();selected=0;package_valid=-1;detail_cached_page=-9;set_status("PKG LIST REFRESHED");}
+                    else if(page==8){scan_plugins();selected=0;detail_cached_page=-9;set_status("PLUGIN LIST REFRESHED");}
                     else if(page==7){
                         if(update_is_available()){
                             set_status("DOWNLOADING UPDATE PKG");
@@ -468,7 +472,7 @@ int main(void) {
                         } else {set_status("CHECKING GITHUB RELEASES");update_check();set_status(update_status());}
                     }
                     else if(page==4){theme=(theme+1)%3;save_settings();set_status(theme==0?"MIDNIGHT BLUE":(theme==1?"SLATE THEME":"PURPLE NIGHT"));}
-                    else if(page==5){scan_game_roots();int games=game_count;scan_apps();int apps=entry_count;scan_packages();char summary[72];snprintf(summary,sizeof(summary),"SCANNED: %d GAMES / %d APPS / %d PKGS",games,apps,entry_count);set_status(summary);}
+                    else if(page==5){scan_game_roots();int games=game_count;scan_apps();int apps=app_count;scan_packages();int pkgs=package_count;char summary[72];snprintf(summary,sizeof(summary),"SCANNED: %d GAMES / %d APPS / %d PKGS",games,apps,pkgs);set_status(summary);}
                     else if(page==3){set_status("STATUS VIEW - NO SYSTEM CHANGES");}
                 }
             }
