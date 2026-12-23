@@ -142,7 +142,7 @@ static void activate_page(void) {
     if(page==0){scan_game_roots();selected=0;scroll=0;set_status("LOCAL GAME FOLDERS");}
     else if(page==1){scan_apps();selected=0;scroll=0;set_status("INSTALLED APPLICATION FOLDERS");}
     else if(page==2){strcpy(current_path,"/dev_hdd0");scan_directory(current_path,0);selected=0;scroll=0;set_status("READ ONLY FILE BROWSER");}
-    else if(page==4){theme^=1;set_status(theme?"LIGHTER BLUE THEME":"DARK BLUE THEME");}
+    else if(page==4){set_status("PRESS CROSS TO CHANGE THEME");}
     else if(page==5){set_status("ADVANCED TERMINAL IS NOT ENABLED YET");}
 }
 static void draw_list(int x,int y,int max_rows) {
