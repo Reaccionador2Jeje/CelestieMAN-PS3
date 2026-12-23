@@ -17,11 +17,10 @@ done
 echo "Checking CelestieMan MOD updates..."
 curl --fail --location --silent --show-error "$API_URL" -o "$TMP_DIR/release.json"
 
-python3 - "$TMP_DIR/release.json" "$CURRENT_VERSION" "$TMP_DIR/assets.env" <<'PY'
+mapfile -t UPDATE_INFO < <(python3 - "$TMP_DIR/release.json" "$CURRENT_VERSION" <<'PY')
 import json, re, sys
 data=json.load(open(sys.argv[1], encoding="utf-8"))
 current=sys.argv[2].lstrip("v")
-out=sys.argv[3]
 tag=data.get("tag_name","").lstrip("v")
 def parts(value):
     match=re.match(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$", value)
@@ -29,26 +28,31 @@ def parts(value):
         raise SystemExit("Unsupported version format: "+value)
     return tuple(map(int,match.groups()))
 if parts(tag) <= parts(current):
-    print("CelestieMan MOD is up to date ("+current+").")
-    raise SystemExit(10)
+    print("UP_TO_DATE")
+    raise SystemExit(0)
 assets={a["name"]:a["browser_download_url"] for a in data.get("assets",[])}
 archive=next((n for n in assets if n.startswith("celestieman-linux-x86_64-"+data["tag_name"]) and n.endswith(".tar.gz")),None)
 checksum=archive+".sha256" if archive else None
 if not archive or checksum not in assets:
     raise SystemExit("Latest release has no Linux development archive/checksum.")
-with open(out,"w",encoding="utf-8") as f:
-    f.write("VERSION="+tag+"\n")
-    f.write("ARCHIVE_URL="+assets[archive]+"\n")
-    f.write("CHECKSUM_URL="+assets[checksum]+"\n")
-    f.write("RELEASE_URL="+data.get("html_url","")+"\n")
-print("Update available: "+tag)
+print(tag)
+print(assets[archive])
+print(assets[checksum])
+print(data.get("html_url",""))
 PY
-status=$?
-if [[ "$status" -eq 10 ]]; then exit 0; fi
-if [[ "$status" -ne 0 ]]; then exit "$status"; fi
-
-# shellcheck disable=SC1090
-source "$TMP_DIR/assets.env"
+if [[ "${UPDATE_INFO[0]:-}" == "UP_TO_DATE" ]]; then
+  echo "CelestieMan MOD is up to date ($CURRENT_VERSION)."
+  exit 0
+fi
+if [[ "${#UPDATE_INFO[@]}" -lt 4 ]]; then
+  echo "Could not read release information." >&2
+  exit 1
+fi
+VERSION="${UPDATE_INFO[0]}"
+ARCHIVE_URL="${UPDATE_INFO[1]}"
+CHECKSUM_URL="${UPDATE_INFO[2]}"
+RELEASE_URL="${UPDATE_INFO[3]}"
+echo "Update available: $VERSION"
 curl --fail --location --silent --show-error "$ARCHIVE_URL" -o "$TMP_DIR/update.tar.gz"
 curl --fail --location --silent --show-error "$CHECKSUM_URL" -o "$TMP_DIR/update.sha256"
 EXPECTED="$(awk '{print $1}' "$TMP_DIR/update.sha256")"
