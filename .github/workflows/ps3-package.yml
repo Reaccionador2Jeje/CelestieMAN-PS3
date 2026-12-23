@@ -3,10 +3,8 @@ name: Native PS3 package
 on:
   workflow_dispatch:
   push:
-    paths:
-      - "ps3/**"
-      - ".github/workflows/ps3-package.yml"
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -17,6 +15,18 @@ jobs:
     steps:
       - name: Check out CelestieMan
         uses: actions/checkout@v4
+
+      - name: Set package version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.1.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          printf '#pragma once\\n#define CELESTI_VERSION "%s"\\n' "$VERSION" > ps3/include/version.h
+          echo "Building CelestieMAN version $VERSION"
 
       - name: Install SDK build dependencies
         run: |
