@@ -30,6 +30,12 @@ int main() {
     if(desktop.active_app()!=celestie::DesktopApp::GameCenter) ++failures;
     desktop.handle(celestie::DesktopAction::ToggleFavorite);
     if(desktop.favorites().empty() || !desktop.favorites()[0]) ++failures;
+    desktop.handle(celestie::DesktopAction::ToggleGameDetails);
+    if(!desktop.game_details_visible()) ++failures;
+    desktop.handle(celestie::DesktopAction::CycleGameSort);
+    if(desktop.game_sort()!=celestie::GameSort::Category) ++failures;
+    desktop.handle(celestie::DesktopAction::CycleGameFilter);
+    if(desktop.game_filter()!=celestie::GameFilter::Favorites || desktop.visible_games().size()!=1) ++failures;
     desktop.handle(celestie::DesktopAction::Confirm);
     if(desktop.status().find("adaptador PS3")==std::string::npos) ++failures;
     {
