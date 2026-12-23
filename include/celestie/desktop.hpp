@@ -6,6 +6,7 @@
 #include "celestie/game_library.hpp"
 #include <string>
 #include <vector>
+#include <set>
 
 namespace celestie {
 
@@ -37,6 +38,9 @@ public:
     void handle(DesktopAction action);
     void refresh_files();
     void refresh_games();
+    void load_favorites();
+    bool save_favorites() const;
+    void rebuild_favorite_flags();
     bool run_terminal_command(const std::string& command, RuntimeResult& result);
     const std::vector<DesktopWindow>& windows() const;
     const std::vector<DesktopEntry>& files() const;
@@ -56,6 +60,9 @@ private:
     LinuxRuntime runtime_;
     GameLibrary game_library_;
     std::vector<bool> favorites_;
+    std::set<std::string> favorite_keys_;
+    std::string favorites_file_;
+    bool favorites_loaded_;
     std::size_t game_selected_;
     std::vector<DesktopWindow> windows_;
     std::vector<DesktopEntry> files_;
