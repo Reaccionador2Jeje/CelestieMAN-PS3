@@ -35,14 +35,15 @@ jobs:
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             VERSION="${GITHUB_REF_NAME}"
           elif [[ -n "${{ inputs.version }}" ]]; then
-            VERSION="v${{ inputs.version }}"
+            VERSION="${{ inputs.version }}"
+            [[ "$VERSION" == v* ]] || VERSION="v$VERSION"
           else
             VERSION="dev-${GITHUB_RUN_NUMBER}"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Release version: $VERSION"
 
-      - name: Install build dependencies
+      - name: Install host build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential python3
@@ -70,7 +71,57 @@ jobs:
           ./build/celestieman --help
           CELESTIE_HOME="$RUNNER_TEMP/celestie-release-test" ./build/celestieman --scan
 
-      - name: Prepare Linux development archive
+      - name: Install PS3 SDK build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev curl
+
+      - name: Download official PS3DEV SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset="ps3dev-linux-X64.tar.gz"
+          release=$(gh api repos/ps3dev/ps3dev/releases --jq "
+            map(select(.prerelease and (.draft | not)))
+            | sort_by(.published_at) | reverse
+            | map(select(any(.assets[]; .name == \"$asset\")))
+            | .[0] // empty
+            | \"\\(.tag_name) \\(.assets[] | select(.name == \"$asset\") | .browser_download_url)\"
+          ")
+          if [ -z "$release" ]; then
+            echo "::error::No official ps3dev pre-release contains $asset"
+            exit 1
+          fi
+          read -r sdk_tag sdk_url <<< "$release"
+          echo "Using official PS3DEV SDK $sdk_tag"
+          curl -fsSL "$sdk_url" | tar xz -C "$GITHUB_WORKSPACE"
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          "$GITHUB_WORKSPACE/ps3dev/ppu/bin/ppu-gcc" --version | head -1
+          test -f "$GITHUB_WORKSPACE/ps3dev/bin/sfo"
+
+      - name: Build and install current PSL1GHT rules
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT"
+          cd "$RUNNER_TEMP/PSL1GHT"
+          make install-ctrl
+          make -j2
+          make install
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+
+      - name: Build native PS3 executable and PKG
+        run: |
+          set -euo pipefail
+          make -C ps3 clean
+          make ps3
+          make ps3-pkg
+          test -s ps3/celestieman.pkg
+          sha256sum ps3/celestieman.pkg | tee ps3/celestieman.pkg.sha256
+          ls -lh ps3/celestieman.pkg
+
+      - name: Prepare release files
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -83,8 +134,8 @@ jobs:
           cat > dist/celestieman/BUILD-INFO.txt <<EOF
           CelestieMan MOD - $VERSION
           Platform: Linux x86_64 host development build
-          This archive is NOT a PlayStation 3 PKG and cannot be installed on a PS3.
-          A real PS3 release requires a native PSL1GHT application and verified PKG target.
+          This archive is NOT a PlayStation 3 installer.
+          The native PS3 installer is attached separately as celestieman.pkg.
           EOF
           tar -C dist -czf "dist/celestieman-linux-x86_64-$VERSION.tar.gz" celestieman
           sha256sum "dist/celestieman-linux-x86_64-$VERSION.tar.gz" > "dist/celestieman-linux-x86_64-$VERSION.tar.gz.sha256"
@@ -99,9 +150,16 @@ jobs:
           prerelease: ${{ github.event_name == 'workflow_dispatch' || contains(steps.version.outputs.version, 'alpha') || contains(steps.version.outputs.version, 'beta') || contains(steps.version.outputs.version, 'rc') || contains(steps.version.outputs.version, 'dev-') }}
           generate_release_notes: true
           body: |
-            Automated development release. All build and test jobs must pass before publication.
+            Automated CelestieMan MOD release. Host tests and the native PS3 build must pass before publication.
 
-            Important: the attached Linux archive is for host-side development and preview only. It is not a PS3 installer. No PS3 PKG is attached until the native PS3 application and its PSL1GHT packaging target are implemented and validated.
+            Included assets:
+            - celestieman.pkg: installable PS3 homebrew package for HEN-compatible systems.
+            - celestieman.pkg.sha256: package checksum.
+            - Linux x86_64 development archive and checksum.
+
+            The PKG is built with the PS3DEV SDK and PSL1GHT. Successful packaging does not replace testing on real PS3 hardware.
           files: |
+            ps3/celestieman.pkg
+            ps3/celestieman.pkg.sha256
             dist/celestieman-linux-x86_64-${{ steps.version.outputs.version }}.tar.gz
             dist/celestieman-linux-x86_64-${{ steps.version.outputs.version }}.tar.gz.sha256
