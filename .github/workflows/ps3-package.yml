@@ -1,0 +1,83 @@
+name: Native PS3 package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ps3/**"
+      - ".github/workflows/ps3-package.yml"
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-ps3-pkg:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out CelestieMan
+        uses: actions/checkout@v4
+
+      - name: Install SDK build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo patch wget zlib1g-dev libtool-bin bzip2 pkg-config libgmp-dev libssl-dev
+
+      - name: Download official PS3DEV SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset="ps3dev-linux-X64.tar.gz"
+          release=$(gh api repos/ps3dev/ps3dev/releases --jq "
+            map(select(.prerelease and (.draft | not)))
+            | sort_by(.published_at) | reverse
+            | map(select(any(.assets[]; .name == \"$asset\")))
+            | .[0] // empty
+            | \"\\(.tag_name) \\(.assets[] | select(.name == \"$asset\") | .browser_download_url)\"
+          ")
+          if [ -z "$release" ]; then
+            echo "::error::No official ps3dev pre-release contains $asset"
+            exit 1
+          fi
+          set -- $release
+          echo "Using official PS3DEV SDK $1"
+          curl -fsSL "$2" | tar xz -C "$GITHUB_WORKSPACE"
+          echo "PS3DEV=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+          "$GITHUB_WORKSPACE/ps3dev/ppu/bin/ppu-gcc" --version | head -1
+          test -f "$GITHUB_WORKSPACE/ps3dev/bin/sfo"
+
+      - name: Build and install current PSL1GHT rules
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT"
+          cd "$RUNNER_TEMP/PSL1GHT"
+          make install-ctrl
+          make -j2
+          make install
+          echo "PSL1GHT=$GITHUB_WORKSPACE/ps3dev" >> "$GITHUB_ENV"
+
+      - name: Build native GameOS executable
+        run: |
+          set -euo pipefail
+          make -C ps3 clean
+          make ps3
+
+      - name: Build installable PKG
+        run: |
+          set -euo pipefail
+          make ps3-pkg
+          test -s ps3/celestieman.pkg
+          sha256sum ps3/celestieman.pkg | tee ps3/celestieman.pkg.sha256
+          ls -lh ps3/celestieman.pkg
+
+      - name: Upload PS3 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CelestieMan-MOD-PS3-PKG
+          path: |
+            ps3/celestieman.pkg
+            ps3/celestieman.pkg.sha256
+          if-no-files-found: error
+          retention-days: 14
