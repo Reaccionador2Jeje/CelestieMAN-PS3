@@ -127,3 +127,11 @@ The native program is still an early bootstrap: it registers the GameOS exit cal
 The PS3 target now has a first native RSX-rendered desktop instead of the blank launch loop. It initializes the display/framebuffers, draws a 2D desktop with a left navigation rail and status/footer areas, and reads DualShock input. The initial menu contains Game Center, Applications, File Manager, System Status, Settings and Advanced Terminal. D-pad Up/Down moves the selection, CROSS opens the selected section, CIRCLE returns to the home view, and START exits to the XMB.
 
 This is the first graphical foundation, not the complete app: the sections currently share a common placeholder content panel. Game discovery, file operations, system metrics, terminal execution and real game launching still need their own implementations. Test the resulting PKG on a spare/test setup before relying on it.
+
+## PS3 in-app updater and automatic releases
+
+The native XMB application includes an UPDATE section. It queries the latest GitHub Release, compares its embedded build version, downloads the PS3 PKG and checksum, verifies SHA-256, and stages the verified package at `/dev_hdd0/packages/celestieman-update.pkg`. The user then completes installation through the PS3 XMB Package Manager; the updater does not replace a running executable or silently install packages.
+
+Native builds embed a version in `ps3/include/version.h`. Main-branch builds use a development version. To publish a production update, push a semantic version tag such as `v0.2.0`. The Native PS3 package workflow builds that exact tag with version `0.2.0`; after a successful build, the release workflow automatically verifies the artifact checksum and publishes a GitHub Release containing `celestieman.pkg` and `celestieman.pkg.sha256`. The XMB updater reads those exact asset names.
+
+A successful CI build and checksum verification do not prove the updater's HTTPS transport works on every PS3 network configuration. Test the update check, download, checksum verification and Package Manager installation on console hardware before treating an update as production-ready.
