@@ -79,8 +79,30 @@ done:
  if(https)httpsEnd();if(ssl)sslEnd();if(http)httpEnd();if(net)netDeinitialize();
  if(up)free(up);if(cert)free(cert);if(sp)free(sp);if(hp)free(hp);return ok;
 }
-static int json_string(const char*base,const char*key,char*out,size_t cap){char needle[64];snprintf(needle,sizeof(needle),"\"%s\":\"",key);const char*p=strstr(base,needle);if(!p)return 0;p+=strlen(needle);size_t i=0;while(*p&&*p!='"'&&i+1<cap){if(*p=='\\'&&p[1])p++;out[i++]=*p++;}out[i]=0;return i>0;}
-
+static const char *json_key_value(const char *base,const char *key){
+ char needle[80];snprintf(needle,sizeof(needle),"\"%s\"",key);
+ const char *p=base;
+ while((p=strstr(p,needle))!=NULL){
+  p+=strlen(needle);while(*p==' '||*p=='\\t'||*p=='\\r'||*p=='\\n')p++;
+  if(*p!=':')continue;p++;while(*p==' '||*p=='\\t'||*p=='\\r'||*p=='\\n')p++;
+  if(*p=='\"')return p+1;
+ }
+ return NULL;
+}
+static int json_string(const char*base,const char*key,char*out,size_t cap){
+ const char*p=json_key_value(base,key);if(!p||!cap)return 0;size_t i=0;
+ while(*p&&*p!='\"'&&i+1<cap){if(*p=='\\\\'&&p[1])p++;out[i++]=*p++;}
+ out[i]=0;return i>0;
+}
+static int json_asset_url(const char*json,const char*asset,char*out,size_t cap){
+ const char*p=json;char name[128];
+ while((p=json_key_value(p,"name"))!=NULL){
+  const char *after=p;size_t n=0;while(*after&&*after!='\"'&&n+1<sizeof(name)){if(*after=='\\\\'&&after[1])after++;name[n++]=*after++;}
+  name[n]=0;if(!strcmp(name,asset))return json_string(p,"browser_download_url",out,cap);
+  p=after;
+ }
+ return 0;
+}
 static int compare_versions(const char *a,const char *b){
  unsigned long av[3]={0,0,0},bv[3]={0,0,0};const char *ap=a,*bp=b,*as=NULL,*bs=NULL;
  for(int i=0;i<3;i++){
@@ -98,8 +120,8 @@ int update_check(void){
  available=0;latest[0]=pkg_url[0]=sum_url[0]=0;char*j=(char*)malloc(131072);if(!j){strcpy(message,"OUT OF MEMORY");return 0;}
  if(!https_get(API_URL,NULL,j,131072)){free(j);strcpy(message,"GITHUB CONNECTION FAILED");return 0;}
  if(!json_string(j,"tag_name",latest,sizeof(latest))){free(j);strcpy(message,"NO RELEASE FOUND");return 0;}
- const char*p=strstr(j,"\"name\":\"celestieman.pkg\"");if(p)json_string(p,"browser_download_url",pkg_url,sizeof(pkg_url));
- const char*q=strstr(j,"\"name\":\"celestieman.pkg.sha256\"");if(q)json_string(q,"browser_download_url",sum_url,sizeof(sum_url));free(j);
+ json_asset_url(j,"celestieman.pkg",pkg_url,sizeof(pkg_url));
+ json_asset_url(j,"celestieman.pkg.sha256",sum_url,sizeof(sum_url));free(j);
  if(!pkg_url[0]||!sum_url[0]){strcpy(message,"RELEASE HAS NO PS3 PKG");return 0;}
  const char*v=latest[0]=='v'?latest+1:latest;
  if(compare_versions(v,INSTALLED_VERSION)<=0){snprintf(message,sizeof(message),"ALREADY UP TO DATE (%s)",latest);return 1;}
