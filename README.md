@@ -111,3 +111,12 @@ make ps3-pkg
 The package target uses PSL1GHT's own `ppu_rules` and package tools. The expected output is `ps3/celestieman.pkg`.
 
 **Current limitation:** this first native target is a launch/input bootstrap, not the finished CelestieMan desktop. It does not yet render the RSX desktop, show the mascot, scan the game library or launch games. The package must not be presented as a finished usable release until those components are implemented and tested on PS3 hardware. The host preview and this native target are separate programs.
+
+
+### Automated native PS3 package build
+
+The workflow `.github/workflows/ps3-package.yml` runs when files under `ps3/` change and can also be started manually from GitHub Actions. It uses the official `ps3dev/ps3dev` SDK distribution and builds PSL1GHT before invoking `make ps3-pkg`.
+
+When the workflow succeeds, download **CelestieMan-MOD-PS3-PKG** from that run's Artifacts section. The artifact contains `celestieman.pkg` and its SHA-256 checksum. Artifacts are temporary CI outputs (14-day retention), not a published stable release.
+
+The native program is still an early bootstrap: it registers the GameOS exit callback, initializes controller input and exits on CROSS. It is not yet the desktop interface and must not be mistaken for the complete gamer-facing application. Hardware testing is still required before calling it a usable release.
