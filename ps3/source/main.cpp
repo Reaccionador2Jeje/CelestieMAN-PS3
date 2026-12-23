@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "rsx_display.h"
+#include "update.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000);
 
@@ -19,8 +20,8 @@ static unsigned int *canvas=0, *rsx_canvas=0;
 static int selected=0, page=-1, scroll=0, theme=0;
 static char current_path[256]="/dev_hdd0";
 static char status_line[72]="READY";
-static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL","PACKAGE CENTER"};
-static const int item_count=7;
+static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL","PACKAGE CENTER","UPDATES"};
+static const int item_count=8;
 
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
@@ -233,6 +234,7 @@ static void activate_page(void) {
     else if(page==4){set_status("PRESS CROSS TO CHANGE THEME");}
     else if(page==5){set_status("ADVANCED TERMINAL IS NOT ENABLED YET");}
     else if(page==6){scan_packages();selected=0;scroll=0;set_status("LOCAL PKG FILES");}
+    else if(page==7){set_status("CHECKING GITHUB RELEASES"); update_check(); set_status(update_status());}
 }
 static void draw_list(int x,int y,int max_rows) {
     int visible=entry_count<max_rows?entry_count:max_rows;
@@ -258,8 +260,8 @@ static void draw(void) {
     text_draw(1050,32,"PLAYSTATION 3",muted,1);
     rect(0,112,1280,2,0x2b799b);
 
-    const int cat_x[7]={62,225,390,555,720,885,1050};
-    const char *cat_short[7]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PACKAGES"};
+    const int cat_x[8]={42,190,338,486,634,782,930,1078};
+    const char *cat_short[8]={"GAMES","APPS","FILES","SYSTEM","SETTINGS","TOOLS","PACKAGES","UPDATE"};
     for(int i=0;i<item_count;i++){
         int x=cat_x[i];
         if((page==-1&&selected==i)||(page==i)){
@@ -323,6 +325,14 @@ static void draw(void) {
         }
         text_draw(760,478,"CROSS  REFRESH PKG LIST",white,1);
         text_draw(760,508,"INSTALL USING XMB PACKAGE MANAGER",cyan,1);
+    } else if(page==7){
+        text_draw(78,235,"SOFTWARE UPDATES",white,2);
+        text_draw(90,285,"INSTALLED VERSION: 0.1.0",muted,1);
+        text_draw(90,325,update_latest_version(),cyan,2);
+        text_draw(90,375,update_status(),white,1);
+        text_draw(90,445,update_is_available()?"CROSS  DOWNLOAD AND VERIFY PKG":"CROSS  CHECK GITHUB AGAIN",muted,1);
+        text_draw(90,485,"SAVED TO /DEV_HDD0/PACKAGES/",muted,1);
+        text_draw(90,525,"THEN INSTALL WITH XMB PACKAGE MANAGER",cyan,1);
     } else if(page==3){
         text_draw(78,235,"SYSTEM STATUS",white,2);
         text_draw(90,310,"DISPLAY: ACTIVE",muted,1);
@@ -375,6 +385,13 @@ int main(void) {
                     else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
                     else if(page==2){if(entry_count>0)open_file_entry();}
                     else if(page==6){scan_packages();selected=0;set_status("PKG LIST REFRESHED");}
+                    else if(page==7){
+                        if(update_is_available()){
+                            set_status("DOWNLOADING UPDATE PKG");
+                            if(update_download())set_status("PKG VERIFIED - OPEN XMB PACKAGE MANAGER");
+                            else set_status(update_status());
+                        } else {set_status("CHECKING GITHUB RELEASES");update_check();set_status(update_status());}
+                    }
                     else if(page==4){theme^=1;set_status(theme?"LIGHT BLUE THEME":"DARK BLUE THEME");}
                     else if(page==5){set_status("TERMINAL NOT AVAILABLE");}
                     else if(page==3){set_status("STATUS VIEW - NO SYSTEM CHANGES");}
