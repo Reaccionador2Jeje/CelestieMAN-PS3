@@ -83,21 +83,21 @@ static const char *json_key_value(const char *base,const char *key){
  char needle[80];snprintf(needle,sizeof(needle),"\"%s\"",key);
  const char *p=base;
  while((p=strstr(p,needle))!=NULL){
-  p+=strlen(needle);while(*p==' '||*p=='\\t'||*p=='\\r'||*p=='\\n')p++;
-  if(*p!=':')continue;p++;while(*p==' '||*p=='\\t'||*p=='\\r'||*p=='\\n')p++;
+  p+=strlen(needle);while(*p==32||*p==9||*p==13||*p==10)p++;
+  if(*p!=':')continue;p++;while(*p==32||*p==9||*p==13||*p==10)p++;
   if(*p=='\"')return p+1;
  }
  return NULL;
 }
 static int json_string(const char*base,const char*key,char*out,size_t cap){
  const char*p=json_key_value(base,key);if(!p||!cap)return 0;size_t i=0;
- while(*p&&*p!='\"'&&i+1<cap){if(*p=='\\\\'&&p[1])p++;out[i++]=*p++;}
+ while(*p&&*p!='\"'&&i+1<cap){if(*p==92&&p[1])p++;out[i++]=*p++;}
  out[i]=0;return i>0;
 }
 static int json_asset_url(const char*json,const char*asset,char*out,size_t cap){
  const char*p=json;char name[128];
  while((p=json_key_value(p,"name"))!=NULL){
-  const char *after=p;size_t n=0;while(*after&&*after!='\"'&&n+1<sizeof(name)){if(*after=='\\\\'&&after[1])after++;name[n++]=*after++;}
+  const char *after=p;size_t n=0;while(*after&&*after!='\"'&&n+1<sizeof(name)){if(*after==92&&after[1])after++;name[n++]=*after++;}
   name[n]=0;if(!strcmp(name,asset))return json_string(p,"browser_download_url",out,cap);
   p=after;
  }
