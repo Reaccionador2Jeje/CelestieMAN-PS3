@@ -35,9 +35,24 @@ static void sha_finish(SHA256*s,unsigned char out[32]){s->b[s->used++]=0x80;if(s
 static int sha_file(const char*path,char out[65]){FILE*f=fopen(path,"rb");if(!f)return 0;SHA256 s;sha_start(&s);unsigned char b[8192],d[32];size_t n;while((n=fread(b,1,sizeof(b),f)))sha_feed(&s,b,n);int ok=!ferror(f);fclose(f);if(!ok)return 0;sha_finish(&s,d);const char*h="0123456789abcdef";for(int i=0;i<32;i++){out[2*i]=h[d[i]>>4];out[2*i+1]=h[d[i]&15];}out[64]=0;return 1;}
 static int load_module(sysModuleId id){s32 r=sysModuleLoad(id);return r==SYSMODULE_OK||r==SYSMODULE_ERR_DUPLICATE;}
 
+static int parse_https_uri(const char *url,httpUri *uri,char *host,size_t host_cap,char *path,size_t path_cap){
+ const char *authority,*slash,*end,*colon=NULL;size_t host_len,path_len;unsigned int port=443;
+ if(!url||strncmp(url,"https://",8)!=0||!uri||!host||!path)return 0;
+ authority=url+8;slash=strpbrk(authority,"/?#");end=slash?slash:authority+strlen(authority);
+ host_len=(size_t)(end-authority);if(!host_len||host_len>=host_cap)return 0;
+ for(const char *p=authority;p<end;p++)if(*p==':')colon=p;
+ if(colon){char port_text[8];size_t n=(size_t)(end-colon-1);if(!n||n>=sizeof(port_text))return 0;memcpy(port_text,colon+1,n);port_text[n]=0;int parsed=atoi(port_text);if(parsed<1||parsed>65535)return 0;port=(unsigned int)parsed;host_len=(size_t)(colon-authority);}
+ if(!host_len||host_len>=host_cap)return 0;
+ memcpy(host,authority,host_len);host[host_len]=0;
+ if(!slash||*slash=='#'){if(path_cap<2)return 0;path[0]='/';path[1]=0;}
+ else if(*slash=='?'){int n=snprintf(path,path_cap,"/%s",slash);if(n<0||(size_t)n>=path_cap)return 0;}
+ else{const char *fragment=strchr(slash,'#');path_len=fragment?(size_t)(fragment-slash):strlen(slash);if(path_len+1>path_cap)return 0;memcpy(path,slash,path_len);path[path_len]=0;}
+ uri->scheme="https";uri->hostname=host;uri->username=NULL;uri->password=NULL;uri->path=path;uri->port=port;return 1;
+}
+
 static int https_get(const char*url,FILE*file,char*mem,size_t cap){
  int net=0,http=0,ssl=0,https=0,ok=0;void *hp=NULL,*sp=NULL,*cert=NULL,*up=NULL;
- httpClientId client=0;httpTransId trans=0;httpUri uri;s32 uri_size=0,cert_size=0;httpsData ca;char buf[8192];size_t total=0;int code=0;
+ httpClientId client=0;httpTransId trans=0;httpUri uri;char host[256],path[1024];s32 cert_size=0;httpsData ca;char buf[8192];size_t total=0;int code=0;
  if(!load_module(SYSMODULE_NET)||!load_module(SYSMODULE_HTTP)||!load_module(SYSMODULE_SSL)||!load_module(SYSMODULE_HTTPS))goto done;
  if(netInitialize()<0)goto done;net=1;
  hp=malloc(0x10000);sp=malloc(0x40000);if(!hp||!sp)goto done;
@@ -50,8 +65,7 @@ static int https_get(const char*url,FILE*file,char*mem,size_t cap){
  httpClientSetAutoRedirect(client,1);httpClientSetKeepAlive(client,0);
  httpClientSetRecvTimeout(client,30000000);httpClientSetConnTimeout(client,30000000);
  httpClientSetUserAgent(client,"CelestieMan-MOD/0.1.0 PS3");
- if(httpUtilParseUri(&uri,url,NULL,0,(u32*)&uri_size)<0||uri_size<=0)goto done;
- up=malloc(uri_size);if(!up||httpUtilParseUri(&uri,url,up,(u32)uri_size,NULL)<0)goto done;
+ if(!parse_https_uri(url,&uri,host,sizeof(host),path,sizeof(path)))goto done;
  if(httpCreateTransaction(&trans,client,HTTP_METHOD_GET,&uri)<0||httpSendRequest(trans,NULL,0,NULL)<0)goto done;
  if(httpResponseGetStatusCode(trans,&code)<0||code!=HTTP_STATUS_CODE_OK)goto done;
  for(;;){u32 n=0;s32 r=httpRecvResponse(trans,buf,sizeof(buf),&n);if(r>0)goto done;if(!n)break;
