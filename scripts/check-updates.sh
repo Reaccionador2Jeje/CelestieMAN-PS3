@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPOSITORY="Reaccionador2Jeje/CelestieMAN-PS3"
-CURRENT_VERSION="\${1:-0.0.0}"
+CURRENT_VERSION="${1:-0.0.0}"
 API_URL="https://api.github.com/repos/$REPOSITORY/releases/latest"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -53,14 +53,15 @@ ARCHIVE_URL="${UPDATE_INFO[1]}"
 CHECKSUM_URL="${UPDATE_INFO[2]}"
 RELEASE_URL="${UPDATE_INFO[3]}"
 echo "Update available: $VERSION"
-curl --fail --location --silent --show-error "$ARCHIVE_URL" -o "$TMP_DIR/update.tar.gz"
+OUTPUT="$PWD/celestieman-update-$VERSION.tar.gz"
+curl --fail --location --silent --show-error "$ARCHIVE_URL" -o "$OUTPUT"
 curl --fail --location --silent --show-error "$CHECKSUM_URL" -o "$TMP_DIR/update.sha256"
 EXPECTED="$(awk '{print $1}' "$TMP_DIR/update.sha256")"
-ACTUAL="$(sha256sum "$TMP_DIR/update.tar.gz" | awk '{print $1}')"
-[[ "$EXPECTED" == "$ACTUAL" ]] || { echo "Checksum mismatch; update rejected." >&2; exit 1; }
+ACTUAL="$(sha256sum "$OUTPUT" | awk '{print $1}')"
+[[ "$EXPECTED" == "$ACTUAL" ]] || { rm -f "$OUTPUT"; echo "Checksum mismatch; update rejected." >&2; exit 1; }
 
 echo "Verified update $VERSION downloaded."
 echo "Release notes: $RELEASE_URL"
-echo "Archive: $TMP_DIR/update.tar.gz"
+echo "Archive: $OUTPUT"
 echo "This script does not overwrite installed files. Extract and review the archive manually."
-tar -tzf "$TMP_DIR/update.tar.gz"
+tar -tzf "$OUTPUT"
