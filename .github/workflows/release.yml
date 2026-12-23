@@ -79,6 +79,7 @@ jobs:
           install -m 0755 build/celestieman dist/celestieman/
           install -m 0755 build/celestieman-ui dist/celestieman/
           install -m 0644 README.md LICENSE dist/celestieman/
+          install -m 0755 scripts/check-updates.sh dist/celestieman/
           cat > dist/celestieman/BUILD-INFO.txt <<EOF
           CelestieMan MOD - $VERSION
           Platform: Linux x86_64 host development build
