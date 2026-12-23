@@ -25,7 +25,12 @@ static const int item_count=6;
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
-static int game_count=0;\nstatic void upper_copy(char *dst,const char *src,int cap);\nstatic int detail_cached_page=-9, detail_cached_index=-9;
+static int game_count=0;
+static void upper_copy(char *dst,const char *src,int cap);
+static int detail_cached_page=-9, detail_cached_index=-9;
+static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
+static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
+
 static char detail_title[64]="NO METADATA";
 static char detail_id[32]="UNKNOWN";
 static char detail_version[24]="UNKNOWN";
@@ -71,6 +76,8 @@ static int resolve_child_path(const char *parent,const char *wanted,char *out,un
     closedir(d);return found;
 }
 static void load_selected_metadata(void) {
+    if(detail_cached_page==page&&detail_cached_index==selected)return;
+    detail_cached_page=page; detail_cached_index=selected;
     detail_valid=0;strcpy(detail_title,"NO METADATA");strcpy(detail_id,"UNKNOWN");strcpy(detail_version,"UNKNOWN");
     if(selected<0||selected>=entry_count)return;
     const char **roots=(page==0)?game_roots:app_roots;
@@ -86,10 +93,6 @@ static void load_selected_metadata(void) {
         if(parse_sfo(sfo)){detail_valid=1;return;}
     }
 }
-
-static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
-static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
-
 static void exit_callback(u64 status,u64 param,void *userdata) {
     (void)param; (void)userdata;
     if(status==SYSUTIL_EXIT_GAME) running=0;
