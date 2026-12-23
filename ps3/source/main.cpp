@@ -19,8 +19,8 @@ static unsigned int *canvas=0, *rsx_canvas=0;
 static int selected=0, page=-1, scroll=0, theme=0;
 static char current_path[256]="/dev_hdd0";
 static char status_line[72]="READY";
-static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL"};
-static const int item_count=6;
+static const char *items[]={"GAME CENTER","APPLICATIONS","FILE MANAGER","SYSTEM STATUS","SETTINGS","ADVANCED TERMINAL","PACKAGE CENTER"};
+static const int item_count=7;
 
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
@@ -30,6 +30,7 @@ static void upper_copy(char *dst,const char *src,int cap);
 static int detail_cached_page=-9, detail_cached_index=-9;
 static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
 static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
+static const char *package_roots[]={"/dev_hdd0/packages","/dev_usb000/packages","/dev_usb001/packages"};
 
 static char detail_title[64]="NO METADATA";
 static char detail_id[32]="UNKNOWN";
@@ -186,6 +187,24 @@ static void scan_apps(void) {
         closedir(d);
     }
 }
+static int has_pkg_extension(const char *name) {
+    size_t n=strlen(name); if(n<4)return 0;
+    char ext[5]; upper_copy(ext,name+n-4,sizeof(ext)); return !strcmp(ext,".PKG");
+}
+static void scan_packages(void) {
+    entry_count=0;
+    for(unsigned int r=0;r<sizeof(package_roots)/sizeof(package_roots[0]);r++){
+        DIR *d=opendir(package_roots[r]); if(!d)continue;
+        struct dirent *de;
+        while((de=readdir(d))!=NULL){
+            if(is_dot_entry(de->d_name)||!has_pkg_extension(de->d_name))continue;
+            char full[512]; snprintf(full,sizeof(full),"%s/%s",package_roots[r],de->d_name);
+            struct stat st; if(stat(full,&st)!=0||!S_ISREG(st.st_mode))continue;
+            add_entry(de->d_name,0,(unsigned long)st.st_size);
+        }
+        closedir(d);
+    }
+}
 static void set_status(const char *s){upper_copy(status_line,s,sizeof(status_line));}
 static void open_file_entry(void) {
     if(selected<0||selected>=entry_count)return;
@@ -208,6 +227,7 @@ static void activate_page(void) {
     else if(page==2){strcpy(current_path,"/dev_hdd0");scan_directory(current_path,0);selected=0;scroll=0;set_status("READ ONLY FILE BROWSER");}
     else if(page==4){set_status("PRESS CROSS TO CHANGE THEME");}
     else if(page==5){set_status("ADVANCED TERMINAL IS NOT ENABLED YET");}
+    else if(page==6){scan_packages();selected=0;scroll=0;set_status("LOCAL PKG FILES");}
 }
 static void draw_list(int x,int y,int max_rows) {
     int visible=entry_count<max_rows?entry_count:max_rows;
@@ -245,6 +265,16 @@ static void draw(void) {
     } else if(page==2){
         text_draw(280,116,"FILE MANAGER",0xffffff,2);text_draw(280,153,current_path,0x70d8f5,1);
         draw_list(280,185,7);text_draw(280,cm_height-48,"UP/DOWN: SELECT  CROSS: OPEN  CIRCLE: BACK",0x9db9c7,1);
+    } else if(page==6){
+        text_draw(280,116,"PACKAGE CENTER",0xffffff,2);
+        text_draw(280,153,"PKG FILES ON INTERNAL HDD AND USB",0x70d8f5,1);
+        draw_list(280,185,7);
+        if(entry_count>0&&selected<entry_count){
+            char size_line[64];snprintf(size_line,sizeof(size_line),"SIZE BYTES: %lu",entries[selected].size);
+            text_draw(280,420,entries[selected].name,0x70d8f5,1);
+            text_draw(280,442,size_line,0xd2e4ec,1);
+        }
+        text_draw(280,cm_height-48,"INSTALL USING THE XMB PACKAGE MANAGER",0x9db9c7,1);
     } else if(page==3){
         text_draw(280,116,"SYSTEM STATUS",0xffffff,2);text_draw(280,165,"CELESTIEMAN MOD - GAMEOS",0x70d8f5,1);
         text_draw(280,205,"DISPLAY: ACTIVE",0xd2e4ec,1);text_draw(280,232,"CONTROLLER: PAD INPUT",0xd2e4ec,1);
@@ -278,7 +308,7 @@ int main(void) {
                 if(pressed&data.BTN_CROSS){page=selected;selected=0;scroll=0;activate_page();}
             } else {
                 if(pressed&data.BTN_UP){if(selected>0)selected--;}
-                if(pressed&data.BTN_DOWN){int limit=(page==0||page==1||page==2)?entry_count:0;if(selected<limit-1)selected++;}
+                if(pressed&data.BTN_DOWN){int limit=(page==0||page==1||page==2||page==6)?entry_count:0;if(selected<limit-1)selected++;}
                 if(pressed&data.BTN_LEFT||pressed&data.BTN_CIRCLE){
                     if(page==2&& (pressed&data.BTN_CIRCLE) && strcmp(current_path,"/dev_hdd0")!=0)parent_directory();
                     else {page=-1;selected=0;set_status("MAIN MENU");}
@@ -287,6 +317,7 @@ int main(void) {
                     if(page==0){scan_game_roots();selected=0;detail_cached_page=-9;set_status("GAME LIST REFRESHED");}
                     else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
                     else if(page==2){if(entry_count>0)open_file_entry();}
+                    else if(page==6){scan_packages();selected=0;set_status("PKG LIST REFRESHED");}
                     else if(page==4){theme^=1;set_status(theme?"LIGHTER BLUE THEME":"DARK BLUE THEME");}
                 }
             }
