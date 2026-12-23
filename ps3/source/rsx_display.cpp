@@ -9,7 +9,6 @@
 
 gcmContextData *cm_context = NULL;
 u32 cm_width=0, cm_height=0, cm_fb=0, cm_pitch=0, cm_offsets[2]={0,0};
-static int first_flip=1;
 static void *framebuffers[2]={NULL,NULL};
 
 int cm_screen_init(void *host,u32 size) {
@@ -36,7 +35,6 @@ int cm_screen_init(void *host,u32 size) {
     cm_height=res.height;
     cm_pitch=cm_width*sizeof(u32);
     cm_fb=0;
-    first_flip=1;
     gcmSetFlipMode(GCM_FLIP_VSYNC);
 
     for(u32 i=0;i<2;i++) {
@@ -46,20 +44,16 @@ int cm_screen_init(void *host,u32 size) {
         if(gcmSetDisplayBuffer(i,cm_offsets[i],cm_pitch,cm_width,cm_height)!=0) return -9;
         memset(framebuffers[i],0,cm_height*cm_pitch);
     }
+    gcmResetFlipStatus();
     return 0;
 }
 
 void cm_screen_flip(void) {
     if(!cm_context) return;
-    if(!first_flip) {
-        while(gcmGetFlipStatus()!=0) usleep(200);
-        gcmResetFlipStatus();
-    } else {
-        gcmResetFlipStatus();
-        first_flip=0;
-    }
     gcmSetFlip(cm_context,cm_fb);
     rsxFlushBuffer(cm_context);
     gcmSetWaitFlip(cm_context);
+    while(gcmGetFlipStatus()==0) usleep(200);
+    gcmResetFlipStatus();
     cm_fb^=1;
 }
