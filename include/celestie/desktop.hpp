@@ -11,10 +11,12 @@
 namespace celestie {
 
 enum class DesktopApp { Desktop, GameCenter, Applications, Launcher, Terminal, Files, System, Settings };
+enum class GameFilter { All, Favorites, Homebrew, Tools, Emulators };
+enum class GameSort { Name, Category, TitleId };
 enum class DesktopAction {
     Up, Down, Left, Right, Confirm, Back, Home, Close, ToggleFavorite,
     OpenGames, OpenApplications, OpenTerminal, OpenFiles, OpenSystem, OpenSettings,
-    Refresh, None
+    Refresh, CycleGameFilter, CycleGameSort, ToggleGameDetails, None
 };
 
 struct DesktopEntry {
@@ -41,11 +43,16 @@ public:
     void load_favorites();
     bool save_favorites() const;
     void rebuild_favorite_flags();
+    void rebuild_visible_games();
     bool run_terminal_command(const std::string& command, RuntimeResult& result);
     const std::vector<DesktopWindow>& windows() const;
     const std::vector<DesktopEntry>& files() const;
     const std::vector<LibraryEntry>& games() const;
     const std::vector<bool>& favorites() const;
+    const std::vector<std::size_t>& visible_games() const;
+    GameFilter game_filter() const;
+    GameSort game_sort() const;
+    bool game_details_visible() const;
     std::size_t game_selection() const;
     const std::string& current_directory() const;
     const std::string& terminal_output() const;
@@ -60,6 +67,10 @@ private:
     LinuxRuntime runtime_;
     GameLibrary game_library_;
     std::vector<bool> favorites_;
+    std::vector<std::size_t> visible_games_;
+    GameFilter game_filter_;
+    GameSort game_sort_;
+    bool game_details_visible_;
     std::set<std::string> favorite_keys_;
     std::string favorites_file_;
     bool favorites_loaded_;
