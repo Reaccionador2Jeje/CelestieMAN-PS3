@@ -87,7 +87,7 @@ static void load_selected_metadata(void) {
     }
 }
 
-static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd/PS3_GAME"};
+static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
 static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
 
 static void exit_callback(u64 status,u64 param,void *userdata) {
