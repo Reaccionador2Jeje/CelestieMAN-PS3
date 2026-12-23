@@ -296,6 +296,30 @@ void DesktopModel::handle(DesktopAction action) {
         else status_ = "Estado actualizado";
         return;
     }
+    if (action == DesktopAction::CycleGameSort && active_ == DesktopApp::GameCenter) {
+        game_sort_ = game_sort_ == GameSort::Name ? GameSort::Category :
+                     (game_sort_ == GameSort::Category ? GameSort::TitleId : GameSort::Name);
+        rebuild_visible_games();
+        game_selected_ = 0;
+        status_ = game_sort_ == GameSort::Name ? "Orden: nombre" :
+                  (game_sort_ == GameSort::Category ? "Orden: categoria" : "Orden: Title ID");
+        return;
+    }
+    if (action == DesktopAction::CycleGameFilter && active_ == DesktopApp::GameCenter) {
+        game_filter_ = game_filter_ == GameFilter::All ? GameFilter::Favorites :
+                       (game_filter_ == GameFilter::Favorites ? GameFilter::Homebrew :
+                       (game_filter_ == GameFilter::Homebrew ? GameFilter::Tools :
+                       (game_filter_ == GameFilter::Tools ? GameFilter::Emulators : GameFilter::All)));
+        rebuild_visible_games();
+        game_selected_ = 0;
+        status_ = "Filtro de biblioteca actualizado";
+        return;
+    }
+    if (action == DesktopAction::ToggleGameDetails && active_ == DesktopApp::GameCenter) {
+        game_details_visible_ = !game_details_visible_;
+        status_ = game_details_visible_ ? "Detalles del juego activados" : "Detalles del juego ocultos";
+        return;
+    }
     const std::size_t count = active_ == DesktopApp::Desktop ? 5 :
         (active_ == DesktopApp::Applications ? 4 :
         (active_ == DesktopApp::Files ? files_.size() :
