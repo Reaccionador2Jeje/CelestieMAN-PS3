@@ -1,109 +1,64 @@
 name: Publish latest PS3 PKG
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag to create or update (for example v0.2.0)"
-        required: true
-        type: string
+  workflow_run:
+    workflows: ["Native PS3 package"]
+    types: [completed]
 
 permissions:
   actions: read
   contents: write
 
-concurrency:
-  group: celestieman-pkg-release
-  cancel-in-progress: false
-
 jobs:
   publish:
-    name: Publish newest successful PS3 package
+    name: Publish tagged PS3 package
+    if: github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
     steps:
-      - name: Validate release tag
-        id: version
-        shell: bash
-        env:
-          INPUT_TAG: ${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          TAG="$INPUT_TAG"
-          if [[ -z "$TAG" ]]; then
-            echo "::error::A release tag is required. Enter one when starting this workflow."
-            exit 1
-          fi
-          if [[ "$TAG" != v* ]]; then TAG="v$TAG"; fi
-          if [[ ! "$TAG" =~ ^v[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
-            echo "::error::Invalid tag format: $TAG"
-            exit 1
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Find newest successful native PS3 build
-        id: build
+      - name: Validate tag and download the exact build artifact
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
-          RUN_JSON=$(gh api "repos/$REPOSITORY/actions/workflows/ps3-package.yml/runs?branch=main&per_page=100")
-          LATEST=$(jq -c '[.workflow_runs[] | select(.head_branch == "main")] | sort_by(.run_number) | last // empty' <<< "$RUN_JSON")
-          RUN_ID=$(jq -r '.id // empty' <<< "${LATEST:-{}}")
-          RUN_SHA=$(jq -r '.head_sha // empty' <<< "${LATEST:-{}}")
-          RUN_STATUS=$(jq -r '.status // empty' <<< "${LATEST:-{}}")
-          RUN_CONCLUSION=$(jq -r '.conclusion // empty' <<< "${LATEST:-{}}")
-          if [[ -z "$RUN_ID" || -z "$RUN_SHA" ]]; then
-            echo "::error::No Native PS3 package build exists on main."
+          if [[ ! "$TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a semantic version tag such as v0.2.0; got $TAG"
             exit 1
           fi
-          if [[ "$RUN_STATUS" != "completed" || "$RUN_CONCLUSION" != "success" ]]; then
-            echo "::error::The newest PS3 build (run $RUN_ID) is not successful yet. Wait for it to finish successfully, then start the release again."
-            exit 1
-          fi
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
-          echo "Using newest successful PS3 build: run $RUN_ID ($RUN_SHA)"
-
-      - name: Download only the compiled PS3 PKG artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ steps.build.outputs.run_id }}
-        run: |
-          set -euo pipefail
           mkdir -p release-assets
-          gh run download "$RUN_ID" --repo "$REPOSITORY" \
-            --name CelestieMan-MOD-PS3-PKG \
-            --dir release-assets
+          gh run download "$RUN_ID" --repo "$REPOSITORY" --name CelestieMan-MOD-PS3-PKG --dir release-assets
           test -s release-assets/celestieman.pkg
           test -s release-assets/celestieman.pkg.sha256
-          cd release-assets
-          sha256sum --check celestieman.pkg.sha256
-          find . -maxdepth 1 -type f -printf '%f (%s bytes)\n'
+          (cd release-assets && sha256sum --check celestieman.pkg.sha256)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release with PKG only
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          target_commitish: ${{ steps.build.outputs.sha }}
-          name: CelestieMan MOD ${{ steps.version.outputs.tag }}
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ steps.release.outputs.sha }}
+          name: CelestieMan MOD ${{ steps.release.outputs.tag }}
           draft: false
           prerelease: false
           generate_release_notes: true
           body: |
             Automated PlayStation 3 homebrew package release.
 
-            Source build: ${{ steps.build.outputs.run_id }}
-            Commit: ${{ steps.build.outputs.sha }}
+            This package was compiled from the exact version tag and its installed version
+            is embedded in the executable for accurate in-app update checks.
 
-            Included files:
-            - celestieman.pkg — native PS3 package.
-            - celestieman.pkg.sha256 — SHA-256 checksum.
+            Included:
+            - celestieman.pkg
+            - celestieman.pkg.sha256
 
-            The package was compiled by the latest successful Native PS3 package workflow.
-            Successful compilation does not replace testing on real PS3 hardware.
+            SHA-256 was checked before publishing. Successful compilation does not replace
+            testing on real PS3 hardware.
           files: |
             release-assets/celestieman.pkg
             release-assets/celestieman.pkg.sha256
