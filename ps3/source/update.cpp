@@ -1,4 +1,5 @@
 #include "update.h"
+#include "version.h"
 #include <ppu-types.h>
 #include <sysmodule/sysmodule.h>
 #include <net/net.h>
@@ -10,7 +11,7 @@
 #include <string.h>
 #include <stdint.h>
 
-#define INSTALLED_VERSION "0.1.0"
+#define INSTALLED_VERSION CELESTI_VERSION
 #define API_URL "https://api.github.com/repos/Reaccionador2Jeje/CelestieMAN-PS3/releases?per_page=1"
 #define PKG_FILE "/dev_hdd0/packages/celestieman-update.pkg"
 #define SUM_FILE "/dev_hdd0/packages/celestieman-update.pkg.sha256"
@@ -64,7 +65,7 @@ static int https_get(const char*url,FILE*file,char*mem,size_t cap){
  if(httpCreateClient(&client)<0)goto done;
  httpClientSetAutoRedirect(client,1);httpClientSetKeepAlive(client,0);
  httpClientSetRecvTimeout(client,30000000);httpClientSetConnTimeout(client,30000000);
- httpClientSetUserAgent(client,"CelestieMan-MOD/0.1.0 PS3");
+ httpClientSetUserAgent(client,"CelestieMan-MOD/" CELESTI_VERSION " PS3");
  if(!parse_https_uri(url,&uri,host,sizeof(host),path,sizeof(path)))goto done;
  if(httpCreateTransaction(&trans,client,HTTP_METHOD_GET,&uri)<0||httpSendRequest(trans,NULL,0,NULL)<0)goto done;
  if(httpResponseGetStatusCode(trans,&code)<0||code!=HTTP_STATUS_CODE_OK)goto done;
