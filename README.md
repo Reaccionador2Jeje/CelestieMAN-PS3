@@ -71,3 +71,14 @@ The host desktop renderer is a development preview, not the PS3 RSX frontend.
 El navegador de juegos incorpora filtros locales (todos, favoritos, homebrew, herramientas y emuladores), orden por nombre/categoría/Title ID y una ficha de información para cada entrada. Los filtros usan el campo `category` de `celestie.ini`; las categorías reconocidas son `homebrew` o `game`, `tool` o `utility`, y `emulator`. Los favoritos continúan guardándose de forma persistente.
 
 En la previsualización de escritorio: `c` cambia el filtro, `o` cambia el orden, `i` muestra u oculta la ficha y `*` alterna el favorito. El lanzamiento real sigue pendiente del adaptador específico de PS3; la ficha no afirma que un título se pueda ejecutar si no existe ese soporte.
+
+
+## Automated GitHub releases
+
+The release workflow is in `.github/workflows/release.yml`.
+
+- Push a version tag such as `v0.1.0` to run the full build, tests and publish a GitHub Release automatically.
+- Or use Actions → Automated release → Run workflow and optionally enter a version. Manual runs are published as prereleases.
+- The release currently attaches a Linux x86_64 development archive and its SHA-256 checksum.
+
+The Linux archive is not a PS3 installer. A PS3 PKG will only be attached after the native PSL1GHT application, console-specific adapters and a verified PKG build target exist. The workflow deliberately does not manufacture a placeholder PKG.
