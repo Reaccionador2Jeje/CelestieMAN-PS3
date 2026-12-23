@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -12,7 +13,7 @@ u32 cm_width=0, cm_height=0, cm_fb=0, cm_pitch=0, cm_offsets[2]={0,0};
 static void *framebuffers[2]={NULL,NULL};
 
 int cm_screen_init(void *host,u32 size) {
-    if(!host || size<CELESTIE_CB_SIZE || ((u32)host & 0xfffff)) return -1;
+    if(!host || size<CELESTIE_CB_SIZE || (reinterpret_cast<uintptr_t>(host) & static_cast<uintptr_t>(0xfffff))) return -1;
     if(rsxInit(&cm_context,CELESTIE_CB_SIZE,size,host)!=0 || !cm_context) return -2;
 
     videoState state;
