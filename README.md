@@ -95,3 +95,19 @@ The development archive includes `check-updates.sh`. On Linux, run it from the e
 Replace `0.1.0` with the installed release version. The checker queries the GitHub latest-release endpoint, compares semantic versions, downloads the matching Linux development archive and SHA-256 file, and verifies the checksum before listing the archive contents. It does not overwrite running or installed files.
 
 This is currently a Linux host updater/checker only. PS3 in-app update checks and PKG patch installation require the native PS3 HTTPS/download implementation and signed/verified PS3 PKG releases; those are not claimed to work yet.
+
+
+## Native PlayStation 3 build
+
+A separate PSL1GHT application now lives in `ps3/`. It has a real GameOS process entry point, registers the system exit callback, initializes DualShock pad input and exits cleanly on the CROSS button or XMB exit event.
+
+With a PS3DEV/PSL1GHT toolchain installed and its environment configured:
+
+```sh
+make ps3
+make ps3-pkg
+```
+
+The package target uses PSL1GHT's own `ppu_rules` and package tools. The expected output is `ps3/celestieman.pkg`.
+
+**Current limitation:** this first native target is a launch/input bootstrap, not the finished CelestieMan desktop. It does not yet render the RSX desktop, show the mascot, scan the game library or launch games. The package must not be presented as a finished usable release until those components are implemented and tested on PS3 hardware. The host preview and this native target are separate programs.
