@@ -30,7 +30,7 @@ static int sort_mode=0, show_details=1, package_valid=-1;
 static int game_count=0, plugin_count=0;
 static void upper_copy(char *dst,const char *src,int cap);
 static int detail_cached_page=-9, detail_cached_index=-9;
-static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_usb000/GAMES","/dev_usb001/GAMES","/dev_bdvd"};
+static const char *game_roots[]={"/dev_hdd0/GAMES","/dev_hdd0/GAMEZ","/dev_hdd0/PS3ISO","/dev_usb000/GAMES","/dev_usb000/GAMEZ","/dev_usb000/PS3ISO","/dev_usb001/GAMES","/dev_usb001/GAMEZ","/dev_usb001/PS3ISO","/dev_bdvd"};
 static const char *app_roots[]={"/dev_hdd0/game","/dev_usb000/game","/dev_usb001/game"};
 static const char *package_roots[]={"/dev_hdd0/packages","/dev_usb000/packages","/dev_usb001/packages"};
 static const char *plugin_roots[]={"/dev_hdd0/plugins","/dev_usb000/plugins","/dev_usb001/plugins"};
@@ -84,6 +84,7 @@ static void load_selected_metadata(void) {
     detail_cached_page=page; detail_cached_index=selected;
     detail_valid=0;strcpy(detail_title,"NO METADATA");strcpy(detail_id,"UNKNOWN");strcpy(detail_version,"UNKNOWN");
     if(selected<0||selected>=entry_count)return;
+    if(page==0&&!entries[selected].directory&&has_iso_extension(entries[selected].name)){strcpy(detail_title,"PS3 ISO IMAGE");strcpy(detail_id,"DISC IMAGE");snprintf(detail_version,sizeof(detail_version),"%lu BYTES",entries[selected].size);detail_valid=1;return;}
     const char **roots=(page==0)?game_roots:app_roots;
     unsigned int count=(page==0)?sizeof(game_roots)/sizeof(game_roots[0]):sizeof(app_roots)/sizeof(app_roots[0]);
     for(unsigned int r=0;r<count;r++){
@@ -146,6 +147,7 @@ static void upper_copy(char *dst,const char *src,int cap) {
     int i=0; for(;src[i]&&i<cap-1;i++){char c=src[i];dst[i]=(c>='a'&&c<='z')?c-32:c;} dst[i]=0;
 }
 static int is_dot_entry(const char *n){return !strcmp(n,".")||!strcmp(n,"..");}
+static int has_iso_extension(const char *n){size_t z=strlen(n);if(z<4)return 0;char ext[5];upper_copy(ext,n+z-4,sizeof(ext));return !strcmp(ext,".ISO");}
 static void add_entry(const char *name,int isdir,unsigned long size) {
     if(entry_count>=64)return;
     upper_copy(entries[entry_count].name,name,sizeof(entries[entry_count].name));
@@ -174,9 +176,10 @@ static void scan_game_roots(void) {
         while((de=readdir(d))!=NULL){
             if(is_dot_entry(de->d_name))continue;
             char full[512]; snprintf(full,sizeof(full),"%s/%s",game_roots[r],de->d_name);
-            struct stat st; if(stat(full,&st)!=0||!S_ISDIR(st.st_mode))continue;
+            struct stat st; if(stat(full,&st)!=0)continue;
+            int isdir=S_ISDIR(st.st_mode);if(!isdir&&!has_iso_extension(de->d_name))continue;
             game_count++;
-            if(entry_count<64)add_entry(de->d_name,1,0);
+            if(entry_count<64)add_entry(de->d_name,isdir,(unsigned long)st.st_size);
         }
         closedir(d);
     }
