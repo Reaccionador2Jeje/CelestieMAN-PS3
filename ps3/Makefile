@@ -5,6 +5,8 @@ ifeq ($(strip $(PSL1GHT)),)
 $(error "Please set PSL1GHT in your environment: export PSL1GHT=<path>")
 endif
 
+ICON0 := $(CURDIR)/build/ICON0.PNG
+
 include $(PSL1GHT)/ppu_rules
 
 TARGET := celestieman
