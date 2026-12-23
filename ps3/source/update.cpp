@@ -37,14 +37,14 @@ static int load_module(sysModuleId id){s32 r=sysModuleLoad(id);return r==SYSMODU
 
 static int https_get(const char*url,FILE*file,char*mem,size_t cap){
  int net=0,http=0,ssl=0,https=0,ok=0;void *hp=NULL,*sp=NULL,*cert=NULL,*up=NULL;
- httpClientId client=0;httpTransId trans=0;httpUri uri;s32 uri_size=0,cert_size=0;httpsData ca;char buf[8192];size_t total=0;
+ httpClientId client=0;httpTransId trans=0;httpUri uri;s32 uri_size=0,cert_size=0;httpsData ca;char buf[8192];size_t total=0;int code=0;
  if(!load_module(SYSMODULE_NET)||!load_module(SYSMODULE_HTTP)||!load_module(SYSMODULE_SSL)||!load_module(SYSMODULE_HTTPS))goto done;
  if(netInitialize()<0)goto done;net=1;
  hp=malloc(0x10000);sp=malloc(0x40000);if(!hp||!sp)goto done;
  if(httpInit(hp,0x10000)<0)goto done;http=1;
  if(sslInit(sp,0x40000)<0)goto done;ssl=1;
  if(sslCertificateLoader(SSL_LOAD_CERT_ALL,NULL,0,(u32*)&cert_size)<0||cert_size<=0)goto done;
- cert=malloc(cert_size);if(!cert||sslCertificateLoader(SSL_LOAD_CERT_ALL,cert,(u32)cert_size,NULL)<0)goto done;
+ cert=malloc(cert_size);if(!cert||sslCertificateLoader(SSL_LOAD_CERT_ALL,(char*)cert,(u32)cert_size,NULL)<0)goto done;
  ca.ptr=(char*)cert;ca.size=(u32)cert_size;if(httpsInit(1,&ca)<0)goto done;https=1;
  if(httpCreateClient(&client)<0)goto done;
  httpClientSetAutoRedirect(client,1);httpClientSetKeepAlive(client,0);
@@ -53,7 +53,7 @@ static int https_get(const char*url,FILE*file,char*mem,size_t cap){
  if(httpUtilParseUri(&uri,url,NULL,0,(u32*)&uri_size)<0||uri_size<=0)goto done;
  up=malloc(uri_size);if(!up||httpUtilParseUri(&uri,url,up,(u32)uri_size,NULL)<0)goto done;
  if(httpCreateTransaction(&trans,client,HTTP_METHOD_GET,&uri)<0||httpSendRequest(trans,NULL,0,NULL)<0)goto done;
- int code=0;if(httpResponseGetStatusCode(trans,&code)<0||code!=HTTP_STATUS_CODE_OK)goto done;
+ if(httpResponseGetStatusCode(trans,&code)<0||code!=HTTP_STATUS_CODE_OK)goto done;
  for(;;){u32 n=0;s32 r=httpRecvResponse(trans,buf,sizeof(buf),&n);if(r>0)goto done;if(!n)break;
   if(file&&fwrite(buf,1,n,file)!=n)goto done;
   if(mem){if(total+n>=cap)goto done;memcpy(mem+total,buf,n);}total+=n;
