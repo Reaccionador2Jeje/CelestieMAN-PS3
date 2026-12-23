@@ -30,6 +30,8 @@ static void rect(int x,int y,int w,int h,unsigned int c) {
 static const unsigned char *glyph(char c) {
     static const unsigned char blank[7]={0,0,0,0,0,0,0};
     static const unsigned char question[7]={14,17,1,2,4,0,4};
+    static const unsigned char dash[7]={0,0,0,31,0,0,0};
+    static const unsigned char colon[7]={0,4,4,0,4,4,0};
     static const unsigned char table[36][7]={
       {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},
       {30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,17,14},
@@ -46,8 +48,8 @@ static const unsigned char *glyph(char c) {
     };
     if(c>='0'&&c<='9')return table[c-'0'];
     if(c>='A'&&c<='Z')return table[10+c-'A'];
-    if(c=='-')return (const unsigned char[]){0,0,0,31,0,0,0};
-    if(c==':')return (const unsigned char[]){0,4,4,0,4,4,0};
+    if(c=='-')return dash;
+    if(c==':')return colon;
     return c==' '?blank:question;
 }
 static void text_draw(int x,int y,const char *s,unsigned int color,int scale) {
