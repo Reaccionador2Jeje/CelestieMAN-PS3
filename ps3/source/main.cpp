@@ -25,7 +25,7 @@ static const int item_count=6;
 struct Entry { char name[96]; int directory; unsigned long size; };
 static Entry entries[64];
 static int entry_count=0;
-static int game_count=0;
+static int game_count=0;\nstatic void upper_copy(char *dst,const char *src,int cap);\nstatic int detail_cached_page=-9, detail_cached_index=-9;
 static char detail_title[64]="NO METADATA";
 static char detail_id[32]="UNKNOWN";
 static char detail_version[24]="UNKNOWN";
@@ -266,12 +266,24 @@ int main(void) {
         for(int i=0;i<MAX_PADS;i++)if(pads.status[i]&&ioPadGetData(i,&data)==0){
             u32 now=data.BTN_UP|data.BTN_DOWN|data.BTN_LEFT|data.BTN_RIGHT|data.BTN_CROSS|data.BTN_CIRCLE|data.BTN_START;
             u32 pressed=now&~previous;previous=now;
-            if(pressed&data.BTN_UP){if(selected>0)selected--;}
-            if(pressed&data.BTN_DOWN){if(selected<((page==0||page==1||page==2)?entry_count:item_count)-1)selected++;}
-            if(pressed&data.BTN_LEFT){if(page!=0){page=0;selected=0;}else if(selected>0)selected--;}
-            if(pressed&data.BTN_RIGHT){if(page==0){page=1;selected=0;}else if(page==1){page=2;selected=0;strcpy(current_path,"/dev_hdd0");scan_directory(current_path,0);}}
-            if(pressed&data.BTN_CROSS){if(page==0||page==1){activate_page();}else if(page==2){if(entry_count>0)open_file_entry();}else if(page==4){activate_page();}}
-            if(pressed&data.BTN_CIRCLE){if(page==2)parent_directory();else{page=0;selected=0;set_status("MAIN MENU");}}
+            if(page==-1){
+                if(pressed&data.BTN_UP){if(selected>0)selected--;}
+                if(pressed&data.BTN_DOWN){if(selected<item_count-1)selected++;}
+                if(pressed&data.BTN_CROSS){page=selected;selected=0;scroll=0;activate_page();}
+            } else {
+                if(pressed&data.BTN_UP){if(selected>0)selected--;}
+                if(pressed&data.BTN_DOWN){int limit=(page==0||page==1||page==2)?entry_count:0;if(selected<limit-1)selected++;}
+                if(pressed&data.BTN_LEFT||pressed&data.BTN_CIRCLE){
+                    if(page==2&& (pressed&data.BTN_CIRCLE) && strcmp(current_path,"/dev_hdd0")!=0)parent_directory();
+                    else {page=-1;selected=0;set_status("MAIN MENU");}
+                }
+                if(pressed&data.BTN_CROSS){
+                    if(page==0){scan_game_roots();selected=0;detail_cached_page=-9;set_status("GAME LIST REFRESHED");}
+                    else if(page==1){scan_apps();selected=0;detail_cached_page=-9;set_status("APPLICATION LIST REFRESHED");}
+                    else if(page==2){if(entry_count>0)open_file_entry();}
+                    else if(page==4){theme^=1;set_status(theme?"LIGHTER BLUE THEME":"DARK BLUE THEME");}
+                }
+            }
             if(pressed&data.BTN_START)running=0;
         }
         draw();memcpy(rsx_canvas,canvas,cm_width*cm_height*4);
