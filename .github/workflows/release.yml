@@ -48,18 +48,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RUN_JSON=$(gh api "repos/$REPOSITORY/actions/workflows/ps3-package.yml/runs?branch=main&status=success&per_page=100")
-          RUN_ID=$(jq -r '
-            [.workflow_runs[]
-              | select(.conclusion == "success")
-              | select(.head_branch == "main")]
-            | sort_by(.run_number) | last | .id // empty
-          ' <<< "$RUN_JSON")
-          RUN_SHA=$(jq -r --argjson id "${RUN_ID:-0}" '
-            .workflow_runs[] | select(.id == $id) | .head_sha
-          ' <<< "$RUN_JSON")
+          RUN_JSON=$(gh api "repos/$REPOSITORY/actions/workflows/ps3-package.yml/runs?branch=main&per_page=100")
+          LATEST=$(jq -c '[.workflow_runs[] | select(.head_branch == "main")] | sort_by(.run_number) | last // empty' <<< "$RUN_JSON")
+          RUN_ID=$(jq -r '.id // empty' <<< "${LATEST:-{}}")
+          RUN_SHA=$(jq -r '.head_sha // empty' <<< "${LATEST:-{}}")
+          RUN_STATUS=$(jq -r '.status // empty' <<< "${LATEST:-{}}")
+          RUN_CONCLUSION=$(jq -r '.conclusion // empty' <<< "${LATEST:-{}}")
           if [[ -z "$RUN_ID" || -z "$RUN_SHA" ]]; then
-            echo "::error::No successful Native PS3 package build exists on main."
+            echo "::error::No Native PS3 package build exists on main."
+            exit 1
+          fi
+          if [[ "$RUN_STATUS" != "completed" || "$RUN_CONCLUSION" != "success" ]]; then
+            echo "::error::The newest PS3 build (run $RUN_ID) is not successful yet. Wait for it to finish successfully, then start the release again."
             exit 1
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
