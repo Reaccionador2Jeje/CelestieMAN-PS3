@@ -81,6 +81,19 @@ done:
 }
 static int json_string(const char*base,const char*key,char*out,size_t cap){char needle[64];snprintf(needle,sizeof(needle),"\"%s\":\"",key);const char*p=strstr(base,needle);if(!p)return 0;p+=strlen(needle);size_t i=0;while(*p&&*p!='"'&&i+1<cap){if(*p=='\\'&&p[1])p++;out[i++]=*p++;}out[i]=0;return i>0;}
 
+static int compare_versions(const char *a,const char *b){
+ unsigned long av[3]={0,0,0},bv[3]={0,0,0};const char *ap=a,*bp=b,*as=NULL,*bs=NULL;
+ for(int i=0;i<3;i++){
+  if(*ap<'0'||*ap>'9'||*bp<'0'||*bp>'9')return strcmp(a,b);
+  av[i]=strtoul(ap,(char**)&ap,10);bv[i]=strtoul(bp,(char**)&bp,10);
+  if(i<2){if(*ap!='.'||*bp!='.')return strcmp(a,b);ap++;bp++;}
+ }
+ as=ap;bs=bp;
+ for(int i=0;i<3;i++)if(av[i]!=bv[i])return av[i]>bv[i]?1:-1;
+ if(!*as&&*bs)return 1;
+ if(*as&&!*bs)return -1;
+ return strcmp(as,bs);
+}
 int update_check(void){
  available=0;latest[0]=pkg_url[0]=sum_url[0]=0;char*j=(char*)malloc(131072);if(!j){strcpy(message,"OUT OF MEMORY");return 0;}
  if(!https_get(API_URL,NULL,j,131072)){free(j);strcpy(message,"GITHUB CONNECTION FAILED");return 0;}
@@ -89,7 +102,7 @@ int update_check(void){
  const char*q=strstr(j,"\"name\":\"celestieman.pkg.sha256\"");if(q)json_string(q,"browser_download_url",sum_url,sizeof(sum_url));free(j);
  if(!pkg_url[0]||!sum_url[0]){strcpy(message,"RELEASE HAS NO PS3 PKG");return 0;}
  const char*v=latest[0]=='v'?latest+1:latest;
- if(!strcmp(v,INSTALLED_VERSION)){snprintf(message,sizeof(message),"ALREADY UP TO DATE (%s)",latest);return 1;}
+ if(compare_versions(v,INSTALLED_VERSION)<=0){snprintf(message,sizeof(message),"ALREADY UP TO DATE (%s)",latest);return 1;}
  available=1;snprintf(message,sizeof(message),"UPDATE AVAILABLE: %s",latest);return 1;
 }
 int update_download(void){
@@ -110,3 +123,5 @@ int update_download(void){
 int update_is_available(void){return available;}
 const char*update_latest_version(void){return latest[0]?latest:"LATEST VERSION UNKNOWN";}
 const char*update_status(void){return message;}
+
+const char *update_installed_version(void){return INSTALLED_VERSION;}
