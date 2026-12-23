@@ -64,3 +64,10 @@ Game Center reads local library folders and their `celestie.ini` metadata. It su
 selection and session favorites in the current model. Selecting an entry currently displays
 its metadata/status; actual game launching still requires a verified PS3 title-launch adapter.
 The host desktop renderer is a development preview, not the PS3 RSX frontend.
+
+
+### Game Center: biblioteca ampliada
+
+El navegador de juegos incorpora filtros locales (todos, favoritos, homebrew, herramientas y emuladores), orden por nombre/categoría/Title ID y una ficha de información para cada entrada. Los filtros usan el campo `category` de `celestie.ini`; las categorías reconocidas son `homebrew` o `game`, `tool` o `utility`, y `emulator`. Los favoritos continúan guardándose de forma persistente.
+
+En la previsualización de escritorio: `c` cambia el filtro, `o` cambia el orden, `i` muestra u oculta la ficha y `*` alterna el favorito. El lanzamiento real sigue pendiente del adaptador específico de PS3; la ficha no afirma que un título se pueda ejecutar si no existe ese soporte.
